@@ -1,0 +1,4 @@
+/.gradle/
+/build/
+.env
+/src/main/resources/application-local.*

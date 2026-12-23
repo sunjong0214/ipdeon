@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>입던 · 사이즈 비교 와이어프레임</title>
+<style>
+:root{--ink:#222927;--gray:#636e6a;--rule:#dce1dd;--base:#f6f7f4;--jade:#096355;--tint:#e5f2ec;--muted:#f2f4f1;--danger:#ac3a2d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5;letter-spacing:-.03em;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;letter-spacing:inherit;color:inherit}
+button,a{cursor:pointer;touch-action:manipulation;text-decoration:none}
+button{border:none;padding:0;background:none;line-height:1.35;font-weight:600}
+button,.button,.line,.center,.nav,.tools,nav,.row,.spread,.tab,.switch,.brand{display:flex;align-items:center;gap:9px}
+button,.center,.button{justify-content:center}
+button:disabled{cursor:default;opacity:.5}
+button:focus-visible,a:focus-visible{outline:3px solid #3aa48b;outline-offset:3px}
+input,select{min-width:0;width:100%;height:44px;padding:0 12px;border:1px solid #ced5d1;border-radius:8px;background:white;font-size:16px}
+input:focus,select:focus{outline:2px solid var(--jade);outline-offset:-1px;background:#f6fffa}
+input::placeholder{color:#929c98;font-size:14px;font-weight:400}
+[aria-invalid=true]{border-color:var(--danger);background:#fff6f4}
+svg{display:block;flex:none}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1{font-size:31px;letter-spacing:-.055em;font-weight:750;line-height:1.3}
+h2{font-size:20px;letter-spacing:-.045em;line-height:1.4}
+h3{font-size:16px}
+p,.sub,small{color:var(--gray);font-size:14px;line-height:1.6}
+small{font-size:12px}
+strong{font-weight:700}
+a,.text,.accent{color:var(--jade)}
+a:hover,.text:hover{text-decoration:underline}
+.wrap{flex-wrap:wrap}
+.spread{justify-content:space-between}
+.row{flex-wrap:wrap}
+.stack{display:grid;gap:16px;min-width:0}
+.grow{flex:1;min-width:0}
+.button{font-size:14px;min-height:42px;background:white;border:1px solid #cfd6d2;padding:9px 16px;border-radius:10px;font-weight:650;transition:.14s}
+.button:hover,.ic:hover,.item:hover{background:#edf3ef;border-color:#9fb7af}
+.primary{background:var(--jade);border-color:var(--jade);color:white}
+.primary:hover{background:#064b40;border-color:#064b40}
+.danger{color:var(--danger)}
+.primary.danger{color:white;background:var(--danger);border-color:var(--danger)}
+.big{min-height:50px;font-size:16px;padding-inline:28px}
+.ic{height:36px;min-width:36px;border-radius:50%;color:#46504c}
+.text{font-size:14px;min-height:36px}
+.tag,.number{display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:650;padding:4px 9px;line-height:1.4;border-radius:6px;letter-spacing:-.02em;background:var(--muted);color:#4d5c55}
+.green,.number.active{background:var(--tint);color:var(--jade)}
+header{background:#fff;border-bottom:1px solid var(--rule)}
+.nav{max-width:1140px;margin:auto;height:72px;padding:0 32px;gap:62px}
+.brand{font-weight:900;letter-spacing:-.085em;font-size:25px;color:var(--jade);gap:6px}
+nav{gap:28px;height:100%}
+.tab{font-size:15px;font-weight:600;color:var(--gray);height:100%;padding:3px 4px 0;border-bottom:3px solid transparent}
+.tab.on{color:var(--jade);border-color:var(--jade);font-weight:750}
+.tools{margin-left:auto;gap:14px}
+.tools .saved{gap:7px;font-size:14px;color:#435049}
+.tools .saved:hover,.tab:hover{color:var(--jade)}
+.divider{height:18px;width:1px;background:var(--rule)}
+.mobile{display:none}
+main{width:min(1020px,100% - 64px);margin:0 auto;padding:38px 0 26px}
+main.narrow{max-width:736px}
+.top{margin-bottom:24px}
+.top p{margin-top:6px;font-size:15px}
+.switch{background:#e9ede9;border:1px solid #dce2dd;border-radius:11px;padding:4px;gap:2px;flex:none}
+.switch button{height:38px;min-width:94px;color:var(--gray);border-radius:8px;font-size:14px}
+.switch .on{background:white;color:var(--jade);box-shadow:0 1px 4px #223a301a;font-weight:750}
+.surface{background:white;border:1px solid var(--rule);border-radius:18px;min-width:0}
+.pad{padding:26px}
+.panel{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);overflow:hidden}
+.guide{background:#edf2ee;display:flex;flex-direction:column;padding:26px 28px 23px;border-right:1px solid var(--rule);gap:16px}
+.guide h3,.guide-note b{color:#24483f}
+.guide figure{margin:auto;width:100%;max-width:370px}
+.sketch{width:100%;height:auto}
+.guide-note{background:#fff;border:1px solid #dce5df;padding:14px 16px;border-radius:12px;min-height:84px}
+.guide-note p{margin-top:5px;font-size:13px}
+.number{width:23px;height:23px;border-radius:50%;padding:0;background:#eff2ee;color:#52605a;flex:none;letter-spacing:0}
+.number.active,.guide-note .number{background:var(--jade);color:white}
+.dim{cursor:pointer;color:#667e74}
+.dim circle{fill:#fff;stroke:currentColor}
+.dim text{fill:#304d42;font:bold 13px Arial}
+.dim.active{color:var(--jade)}
+.dim.active circle{fill:var(--jade)}
+.dim.active text{fill:white}
+.edit-area{min-width:0;padding:24px 30px 20px;display:flex;flex-direction:column;justify-content:center}
+.controls{margin-bottom:12px}
+.controls .sub{font-size:13px}
+.scroll{overflow:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scroll-padding-left:115px}
+.scroll th[scope=row]{position:sticky;left:0;z-index:1;background:white}
+.scroll:focus-within{scrollbar-color:#a4bab1 #f1f5f2}
+table{width:100%;border-spacing:0;table-layout:fixed;text-align:center}
+th,td{font-weight:500;font-size:14px;padding:6px 6px;vertical-align:middle}
+th[scope=row]{width:124px;text-align:left;padding-left:0;font-weight:600}
+td:last-child{padding-right:0}
+td input{text-align:center;font:550 16px/1.2 "Segoe UI",Arial,"Noto Sans KR",sans-serif;letter-spacing:0;height:39px;padding:0 4px}
+.cell-row td,.cell-row th{border-top:1px solid #edf0ed}
+.cell-row td input{background:#f5f7f5;border-color:#e0e5e1;font-weight:700}
+.cell-row td input:focus{background:white}
+.cell-row td,.cell-row th{padding-top:12px;padding-bottom:12px;border-bottom:1px solid #edf0ed}
+.cell-row+tr td,.cell-row+tr th{padding-top:12px}
+.cell-row .line{gap:2px}
+.cell-row .ic{min-width:26px;height:36px}
+.editor tr.focus th,.editor tr:focus-within th{color:var(--jade)}
+.edit-note{margin-top:11px;font-size:13px;display:flex;align-items:flex-start;gap:6px}
+.edit-note svg{margin-top:3px}
+.bar{grid-column:1/-1;padding:18px 28px;border-top:1px solid var(--rule);background:white}
+.bar .primary{min-width:202px}
+.avatars{display:flex;padding-left:5px;margin-right:3px}
+.avatars .thumb{width:44px;height:44px;border-radius:50%;border:2px solid white;margin-left:-8px}
+.thumb{display:grid;place-items:center;flex:none;width:62px;height:62px;background:#edf0ed;border-radius:12px;overflow:hidden}
+.thumb svg{width:90%;height:90%}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.info{font-size:14px;color:#4a5953}
+footer{margin-top:22px;display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:7px;font-size:12px;color:var(--gray)}
+footer button{font-size:12px;text-decoration:underline;min-height:32px}
+.back{font-size:14px;color:var(--gray);min-height:36px}
+.crumb{margin-bottom:13px}
+.basis{margin:16px 0;display:flex;align-items:center;gap:16px;padding:17px 22px}
+.basis .lead{display:grid;place-items:center;width:44px;height:44px;background:var(--tint);color:var(--jade);border-radius:12px}
+.basis .actions{margin-left:auto}
+.basis .line{font-size:17px;font-weight:700}
+.basis p{margin-top:2px}
+.results{padding:8px 26px 17px}
+.results th[scope=row]{width:17%}
+.results tr+tr>*{border-top:1px solid #e6eae7}
+.results th,.results td{padding:13px 8px}
+.results td strong{font-size:16px}
+.results td>small{display:block;margin-top:3px}
+.results tr:first-child>*{vertical-align:top}
+.results tr:has(td>small:only-child):not(:has(td strong))>*{padding-block:7px}
+.results .match{margin:9px 0 0;gap:12px}
+.match .thumb{width:54px;height:54px}
+.size-title{font-size:21px;font-weight:750}
+.win{background:#f0f8f3}
+.win .tag{color:white;background:var(--jade)}
+.pos{color:#00634d}.neg{color:#89551e}
+.result-label{display:block;font-size:13px;font-weight:500;color:var(--gray)}
+.score{display:flex;gap:7px;flex-wrap:wrap;align-items:baseline;justify-content:center}
+.score b{font-size:19px}
+.score span{font-size:13px}
+.note{margin:11px 0;font-size:13px}
+.inline{background:#eaf1ec;padding:14px 18px;border-radius:12px;font-size:14px}
+.empty{padding:52px 24px;text-align:center;justify-items:center}
+.empty .thumb{width:98px;height:98px;background:#edf2ee;border-radius:50%}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px}
+.item{padding:18px;text-align:left;justify-content:flex-start;min-width:0;width:100%;gap:17px}
+.item .grow,.option .grow{display:grid;gap:4px}
+.item b{font-size:17px}
+.item .thumb{width:78px;height:78px}
+.option{width:100%;text-align:left;justify-content:flex-start;padding:13px;border-radius:12px;border:1px solid var(--rule);font-size:15px}
+.option .thumb{width:50px;height:50px}
+.option:hover,.option.on{background:#f2f8f4;border-color:var(--jade)}
+.option .sub{font-weight:400;font-size:13px}
+.option span{min-width:0}
+.option svg:last-child{margin-left:auto}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.fields label,.field{display:grid;gap:7px;font-weight:600;font-size:14px;min-width:0}
+.fields .all{grid-column:1/-1}
+.fields select{font-size:15px}
+.section{padding-top:22px;border-top:1px solid var(--rule)}
+details summary{cursor:pointer;font-weight:650}
+details[open] summary{margin-bottom:18px}
+input[type=file]{padding:8px;font-size:13px}
+.error{color:var(--danger);font-size:14px}
+.error:not(:empty){padding:10px 0}
+[hidden]{display:none!important}
+dialog{width:min(462px,100% - 32px);max-height:88dvh;border:none;padding:24px;border-radius:20px;color:inherit;box-shadow:0 14px 56px #11251b22}
+dialog::backdrop{background:#142b245c}
+dialog .stack{gap:12px}
+dialog .spread{margin-bottom:14px}
+dialog p{margin-bottom:10px}
+dialog .actions{margin-top:20px}
+body:has(dialog[open]){overflow:hidden}
+#toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:var(--ink);border-radius:12px;color:white;padding:13px 20px;width:max-content;max-width:90%;z-index:8;text-align:center;pointer-events:none}
+#toast:empty{display:none}
+.login{max-width:430px;margin:6vh auto 0;padding:44px;justify-items:center;text-align:center;gap:22px}
+.login .button{width:100%}
+.login .line-art{width:160px}
+@media(max-width:920px){
+.nav{gap:30px}nav{gap:14px}
+main{width:calc(100% - 40px);padding-top:28px}
+.guide{padding:20px 16px}
+.edit-area{padding:19px 18px}
+.panel{grid-template-columns:minmax(0,37%) minmax(0,1fr)}
+.switch button{min-width:76px}
+.results .match{flex-direction:column;gap:5px}
+}
+@media(max-width:740px){
+body{font-size:14px;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+.mobile{display:flex}
+.desktop{display:none!important}
+header .brand{font-size:22px}
+.brand svg{width:28px}
+.nav{height:57px;padding:0 17px;gap:12px}
+.tools{gap:9px}
+.tools .saved{font-size:13px}
+nav{position:fixed;bottom:0;left:0;width:100%;background:white;z-index:4;justify-content:space-around;height:calc(62px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--rule);gap:0}
+.tab{flex-direction:column;border-bottom:none;flex:1;font-size:12px;gap:3px;padding:3px 0}
+main{width:calc(100% - 32px);padding:23px 0 0}
+h1{font-size:24px}h2{font-size:18px}
+.top{margin-bottom:16px}
+.top p{font-size:13px}
+.top:has(.switch){display:grid;grid-template-columns:1fr auto;gap:6px 3px}
+.top:has(.switch)>div:first-child{display:contents}
+.top:has(.switch) p{grid-row:2;grid-column:1/-1;margin-top:1px}
+.switch{padding:3px;border-radius:9px}
+.switch button{min-width:55px;font-size:13px;height:32px;gap:3px}
+.switch svg{display:none}
+.surface{border-radius:14px}
+.panel{display:block}
+.guide{display:none}
+.edit-area{padding:16px 14px 15px}
+.pad{padding:18px 15px}
+.controls{margin-bottom:7px}
+.controls h2{font-size:17px}
+.controls .line{gap:5px}
+.controls .sub{font-size:12px}
+th,td{font-size:13px;padding:5px 4px}
+th[scope=row]{width:98px}
+th[scope=row] .line{gap:6px}
+td input{height:39px}
+.cell-row td,.cell-row th{padding-block:9px}
+.cell-row+tr td,.cell-row+tr th{padding-top:9px}
+.cell-row .ic{min-width:22px}
+.number{width:20px;height:20px;font-size:11px}
+.button{font-size:13px;padding:9px 12px;min-height:39px;gap:5px}
+.big{font-size:15px;min-height:48px}
+.bar{padding:13px 14px 15px;flex-direction:column;align-items:stretch;gap:12px}
+.info{font-size:13px}
+.avatars .thumb{height:33px;width:33px}
+.bar .primary{min-width:0}
+.edit-note,.note{font-size:12px}
+.crumb{margin-bottom:9px}
+.basis{padding:15px;flex-wrap:wrap;gap:9px}
+.basis .lead{width:36px;height:36px}
+.basis .line{font-size:15px}
+.basis p{font-size:12px}
+.basis .actions{width:100%}
+.basis .actions .button{flex:1}
+.results{padding:3px 8px 6px}
+.results th[scope=row]{width:22%;font-size:12px}
+.results td,.results th{padding:10px 3px;font-size:13px}
+.results td strong{font-size:14px}
+.results .match .thumb{height:43px;width:43px}
+.score{display:grid;gap:0}
+.score b{font-size:16px}
+.score span,.result-label,.results small{font-size:11px}
+.size-title{font-size:18px;gap:5px}
+.size-title .tag{font-size:11px;padding:3px 6px}
+.fields{gap:14px 10px}
+.fields label,.field{font-size:13px}
+.inline{padding:13px;font-size:13px}
+dialog{padding:20px}
+footer{margin:12px auto 4px;gap:5px;font-size:11px}
+#toast{bottom:92px}
+.login{padding:30px 22px}
+}
+@media(max-width:360px){
+main{width:calc(100% - 22px)}
+.edit-area{padding:12px 9px}
+th[scope=row]{width:90px}
+.controls .button{padding-inline:7px}
+.switch button{min-width:47px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+
+const $=s=>document.querySelector(s);
+const app=$('#app'),modal=$('#modal');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const copy=v=>JSON.parse(JSON.stringify(v));
+const paths={
+  logo:'M12 9V7a2.5 2.5 0 1 0-2.5-2.5 M12 9 2.5 16a1.5 1.5 0 0 0 .9 2.7h17.2a1.5 1.5 0 0 0 .9-2.7L12 9Z M8 14.5h8',
+  compare:'M4 7h16m-4-4 4 4-4 4M20 17H4m4 4-4-4 4-4',
+  closet:'M4 21V3h16v18H4Zm8-18v18M9 11v2m6-2v2',
+  save:'M6 3h12v18l-6-4-6 4z', account:'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0M5.5 19c1-6 12-6 13 0',
+  add:'M5 12h14m-7-7v14',close:'M6 6l12 12M6 18 18 6',right:'m9 5 7 7-7 7',left:'m15 5-7 7 7 7',go:'M3 12h18m-7-7 7 7-7 7',
+  shirt:'M8.5 3 3 5 1 11l4 2 1-2v10h12V11l1 2 4-2-2-6-5.5-2a3.6 3.6 0 0 1-7 0z',
+  pants:'M6 3h12l2 18h-6l-2-11-2 11H4L6 3Zm0 4h12',
+  ruler:'m2 16 14-14 6 6L8 22zM6 12l3 3m0-6 2 2m1-5 3 3',
+  info:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 11v6m0-10v.5',
+  check:'m4 13 5 5L20 6', edit:'M4 16 16 4l4 4L8 20H4zM14 6l4 4',
+  restart:'M4 11a8 8 0 1 1 2 7M4 5v6h6'
+};
+const icon=(key,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+const brand=`<span class="brand">${icon('logo',33)}입던</span>`;
+const button=(action,content,cls='button',attr='')=>`<button type="button" class="${cls}" data-act="${action}" ${attr}>${content}</button>`;
+const xBtn=(act,label)=>button(act,icon('close',17),'ic',`aria-label="${esc(label)}"`);
+const back=(act,text='뒤로')=>button(act,icon('left',16)+text,'back');
+const label=s=>s.trim()||'미입력';
+const photoTypes=['image/jpeg','image/png','image/webp'];
+const photoMaxBytes=5*1024*1024;
+const fields={
+  상의:['총장','어깨너비','가슴 단면','소매 길이','암홀','밑단 단면'],
+  하의:['총장','허리 단면','엉덩이 단면','허벅지 단면','밑위','밑단 단면']
+};
+const hints={
+  상의:['목 옆의 어깨선에서 밑단까지 세로로 재요.','양쪽 어깨의 봉제선 사이를 가로로 재요.','양쪽 겨드랑이 바로 아래를 가로로 재요.','어깨 끝에서 소매 끝까지 바깥선을 따라 재요.','어깨 끝에서 겨드랑이까지의 길이예요.','옷을 펼쳐 밑단 양 끝을 가로로 재요.'],
+  하의:['허리선 위쪽부터 바지 끝까지 바깥선을 따라 재요.','허리 부분을 평평하게 놓고 양 끝을 가로로 재요.','엉덩이 부분에서 가장 넓은 곳을 가로로 재요.','가랑이 바로 아래에서 한쪽 바지통 너비를 재요.','허리선 위쪽부터 가랑이 봉제선이 만나는 곳까지 재요.','한쪽 바짓단의 양 끝을 가로로 재요.']
+};
+const blank=(size='',values=[])=>({size,v:Array.from({length:6},(_,i)=>String(values[i]??''))});
+const example=()=>({cat:'상의',rows:[blank('M',[66,null,55,60]),blank('L',[70,null,58,62])]});
+function seed(){
+  return [
+    {name:'회색 출근 니트',cat:'상의',fit:'마음에 들어요',color:'#a3aba8',rows:[blank('M',[66,null,54,59])]},
+    {name:'검은 루즈핏 니트',cat:'상의',fit:'마음에 들어요',color:'#3b413f',rows:[blank('L',[70,null,58,62])]},
+    {name:'진청 데님',cat:'하의',fit:'미평가',color:'#53667a',rows:[blank('30',[102,39])]}
+  ];
+}
+let clothes=seed(),products=[],draft=example(),page=2,base=-1,source=-1,active=2;
+let selected=-1,form=null,origin=2,editing=-1,provider='카카오';
+const accounts=new Map();
+let saveOrder=0;
+const category=()=>form?.cat??draft.cat;
+const matches=()=>clothes.map((c,i)=>({c,i})).filter(o=>o.c.cat===draft.cat);
+const current=()=>form??draft;
+let toastId;
+function toast(text){
+  clearTimeout(toastId);$('#toast').textContent=text;
+  toastId=setTimeout(()=>$('#toast').textContent='',2600);
+}
+function popup(title,html){
+  modal.innerHTML=`<div class="spread"><h2 id="modal-title">${title}</h2>${xBtn('dismiss','닫기')}</div>${html}`;
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0;
+}
+let confirmAction;
+function confirmBox(title,question,yes,callback,danger=false){
+  confirmAction=callback;
+  popup(title,`<p>${question}</p><div class="row actions">${button('dismiss','취소','button grow')}${button('confirm',yes,'primary button grow'+(danger?' danger':''))}</div>`);
+}
+function garment(cat,color='#fdfefc',guide=false){
+  const top=cat==='상의';
+  const body=top?'M134 47 Q170 60 206 47 L254 67 Q267 72 271 89 L317 214 287 228 242 137 244 235 96 235 98 137 53 228 23 214 69 89 Q73 73 86 67Z':
+  'M103 31H237L253 120 242 261H184L170 120 156 261H98L87 120Z';
+  const seam=top?'M134 47Q170 94 206 47M126 50Q170 111 214 50 M86 67Q109 96 98 137M254 67Q231 96 242 137 M96 221H244 M29 199 60 214M311 199 280 214':
+  'M100 48H240M133 48Q130 70 95 76M207 48Q210 70 245 76M170 48V120M182 48V88Q182 102 170 102M98 248H156M184 248H242M135 31V48M205 31V48';
+  const lines=top?[[134,47,134,235],[86,67,254,67],[98,137,242,137],[254,67,310,217],[242,69,242,137],[96,235,244,235]]:
+    [[85,31,85,261],[103,31,237,31],[94,90,246,90],[170,120,253,120],[170,31,170,120],[184,261,242,261]];
+  const spots=top?[[134,178],[170,67],[182,137],[283,147],[242,104],[170,235]]:
+    [[85,180],[170,31],[127,90],[213,120],[170,60],[213,261]];
+  const arrow=(p,i)=>{
+    const [a,b,c,d]=p,[x,y]=spots[i],r=Math.atan2(d-b,c-a),u=4*Math.sin(r),v=4*Math.cos(r);
+    return `<g class="dim ${i===active?'active':''}" data-act="part:${i}"><path d="M${a} ${b}L${c} ${d}M${a-u} ${b+v}l${u*2} ${-2*v}M${c-u} ${d+v}l${u*2} ${-2*v}" stroke="currentColor" stroke-width="${i===active?2.6:1.2}"/><circle cx="${x}" cy="${y}" r="12"/><text x="${x}" y="${y+4.5}" text-anchor="middle">${i+1}</text></g>`;
+  };
+  return `<svg viewBox="0 0 340 292" class="sketch" role="img" aria-label="${cat} ${guide?'실측 위치':'예시'}">
+    <path d="${body}" stroke="${guide?'#66746e':'#364540'}" stroke-width="${guide?1.8:4}" stroke-linejoin="round" fill="${color}"/>
+    <path d="${seam}" stroke="${guide?'#a8b5ae':'#192a24'}" stroke-width="${guide?1.25:4}" fill="none" opacity="${guide?1:.38}"/>
+    ${guide?lines.map(arrow).join(''):''}</svg>`;
+}
+function thumb(c){
+  return `<span class="thumb">${c.photo?`<img src="${esc(c.photo)}" alt="">`:garment(c.cat,c.color||'#ccd8d2')}</span>`;
+}
+function guide(){
+  const cat=category();
+  return `<figure>${garment(cat,undefined,true)}</figure>
+  <div class="guide-note"><div class="line"><span class="number">${active+1}</span><b>${fields[cat][active]}</b></div><p>${hints[cat][active]}</p></div>`;
+}
+function help(){
+  popup('실측 가이드',`<div class="mobile-guide">${guide()}</div>
+    <div class="row" style="margin-top:14px">${fields[category()].map((s,i)=>button('part:'+i,`${i+1} ${s}`,'button grow'+(active===i?' primary':''))).join('')}</div>`);
+}
+function mark(i){
+  active=i;
+  if(modal.open){help();return}
+  const node=$('#guide');
+  if(node)node.innerHTML=guide();
+  document.querySelectorAll('.editor .number').forEach((n,j)=>n.classList.toggle('active',i===j));
+  document.querySelectorAll('.editor tbody tr').forEach((n,j)=>n.classList.toggle('focus',i===j));
+}
+function tabs(cat){
+  return `<div class="switch" aria-label="대분류">${['상의','하의'].map((name,i)=>button('cat:'+i,icon(i?'pants':'shirt')+name,cat===name?'on':'',`aria-pressed="${cat===name}"`)).join('')}</div>`;
+}
+function head(title,sub='',right=''){
+  return `<div class="spread top"><div><h1 tabindex="-1">${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${right}</div>`;
+}
+function shell(html,narrow=false){
+  const closet=page>=7;
+  const tab=(n,on,name,img)=>button('nav:'+n,`<span class="mobile">${icon(img,21)}</span>${name}`,'tab'+(on?' on':''),on?'aria-current="page"':'');
+  app.innerHTML=`${page===1?'':`<header><div class="nav">
+  ${button('nav:2',brand,'brand')}<nav aria-label="주 메뉴">${tab(2,!closet,'사이즈 비교','compare')}${tab(7,closet,'내 옷장','closet')}</nav>
+  <div class="tools">${button('nav:4',icon('save')+'저장한 상품','saved')}<span class="divider"></span>
+  ${button('account',icon('account',25),'ic','aria-label="계정 메뉴"')}</div></div></header>`}
+  <main class="${narrow?'narrow':''}">${html}
+  <footer>입던 와이어프레임 · 새로고침하면 초기화됩니다 ${button('reset','예시 초기화','')}</footer></main>`;
+}
+
+function grid(d,clothing=false){
+  const n=d.rows.length, col=n>=3?`min-width:${110+n*100}px`:'';
+  const item=(r,j,i)=>`<input data-col="${j}" data-row="${i}" aria-label="${j+1}번째 사이즈 ${i<0?'표기':fields[d.cat][i]}" ${i<0?'maxlength="30"':'inputmode="decimal"'} autocomplete="off" value="${esc(i<0?r.size:r.v[i])}" placeholder="${i<0?'선택':'—'}">`;
+  const title=clothing?'실측 입력':'사이즈표';
+  const number=i=>`<span class="number ${i===active?'active':''}">${i+1}</span>`;
+  return `<div class="spread controls"><div class="line"><h2>${title}</h2><span class="sub">cm</span></div>
+    <div class="line">${button('guide',icon('ruler',16)+' 재는 법','text'+(form?'':' mobile'))}
+    ${clothing?'':button('add',icon('add',16)+'사이즈 추가')}</div></div>
+    ${!n?'<p>사이즈를 추가해 실측을 입력하세요.</p>':`<div class="scroll" id="measure"><table class="editor" style="${col}">
+    <colgroup><col style="width:${clothing?'34%':'clamp(94px,28%,140px)'}"><col span="${n}"></colgroup>
+    <thead><tr class="cell-row"><th scope="row">표기 사이즈</th>${d.rows.map((r,j)=>`<td><div class="line">${item(r,j,-1)}${!clothing&&(n>1||page===6)?xBtn('remove:'+j,`${j+1}번째 사이즈 삭제`):''}</div></td>`).join('')}</tr></thead>
+    <tbody>${fields[d.cat].map((s,i)=>`<tr class="${i===active?'focus':''}"><th scope="row">${button('part:'+i,number(i)+s,'line',`aria-label="${s} 재는 법"`)}</th>${d.rows.map((r,j)=>`<td>${item(r,j,i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="edit-note">${icon('info',15)}아는 치수만 입력하세요. 모르는 곳은 비워 두세요.</p>`}
+    <div id="err" class="error" role="alert"></div>`;
+}
+function empty(title,text,act,name,cat='상의'){
+  return `<section class="empty surface stack"><span class="thumb">${garment(cat,'#fff')}</span><h2>${title}</h2><p>${text}</p>${button(act,name,'button primary big')}</section>`;
+}
+function inputPage(){
+  const m=matches();
+  const header=head('사이즈 비교',clothes.length?'사려는 옷의 사이즈표를 입력해 내 옷과 비교해 보세요.':'평소에 잘 입는 옷을 기준으로 사이즈를 골라 보세요.',clothes.length?tabs(draft.cat):'');
+  if(!clothes.length)return shell(header+empty('첫 옷을 등록해 보세요','옷 이름과 상의·하의만 선택해도 저장할 수 있어요.<br>같은 부위의 치수가 하나만 있어도 비교할 수 있어요.','newClothes','내 옷 등록하기'));
+  const summary=m.length?`<div class="line"><div class="avatars">${m.slice(0,3).map(o=>thumb(o.c)).join('')}</div><span class="info">내 옷장에 <b>${draft.cat} ${m.length}벌</b>이 있어요.</span></div>`:`<div class="line">${icon('info')}내 옷장에 ${draft.cat}가 없어요.</div>`;
+  shell(header+`<section class="surface panel">
+    <aside class="guide"><h3 class="line">${icon('ruler',19)}${draft.cat} 실측 가이드</h3>
+      <div id="guide" style="display:contents">${guide()}</div></aside>
+    <div class="edit-area">${grid(draft)}</div>
+    <div class="bar spread">${summary}${button(m.length?'compare':'newClothes',(m.length?'비교하기':draft.cat+' 등록하기')+icon('go',20),'button primary big')}</div></section>`);
+}
+function fail(text,node){
+  const err=$('#err');
+  if(node){
+    node.setAttribute('aria-invalid','true');
+    const box=node.closest('details');
+    if(box)box.open=true;
+    node.focus();
+  }
+  if(err){err.textContent=text;err.scrollIntoView({block:'nearest'})}
+  else toast(text);
+  return false;
+}
+function validateRows(d,need=false){
+  const seen=new Map();
+  let any=false;
+  for(const [j,r] of d.rows.entries()){
+    const normalized=r.size.trim().toUpperCase();
+    const cell=i=>$(`[data-col="${j}"][data-row="${i}"]`);
+    if(normalized&&seen.has(normalized))return fail(`‘${r.size.trim()}’ 사이즈가 이미 있어요. ${seen.get(normalized)+1}번째 열에서 수정해 주세요.`,cell(-1));
+    if(normalized)seen.set(normalized,j);
+    for(const [i,s] of r.v.entries()){
+      if(s.trim()==='')continue;
+      if(!/^(?:\d+|\d*\.\d)$/.test(s.trim())||Number(s)<.1||Number(s)>300)
+        return fail(`${fields[d.cat][i]}은 0.1~300cm 사이로 소수점 첫째 자리까지만 입력해 주세요.`,cell(i));
+      any=true;
+    }
+  }
+  if(need&&!any)return fail('비교할 치수를 한 부위 이상 입력해 주세요.',document.querySelector('[data-row="0"]'));
+  return true;
+}
+function changeCat(i){
+  const d=current(),cat=['상의','하의'][i];
+  if(cat===d.cat)return;
+  const change=()=>{
+    d.cat=cat;d.rows.forEach(r=>r.v=blank().v);
+    if(!form)base=-1;
+    active=i?1:2;render();
+  };
+  if(d.rows.some(r=>r.v.some(Boolean)))confirmBox('대분류를 바꿀까요?','총장과 밑단 단면을 포함해 모든 실측이 지워져요. 표기 사이즈는 남아요.','실측 지우고 변경',change);
+  else change();
+}
+function refreshGrid(j){
+  const pos=$('#measure')?.scrollLeft||0;
+  render();
+  if($('#measure'))$('#measure').scrollLeft=pos;
+  if(j!=null)$(`[data-col="${j}"][data-row="-1"]`)?.focus();
+}
+
+/* 정수 mm로 차이를 계산하고, 평균을 반올림하기 전 동점을 확인한다. */
+function measure(row,c,i){
+  const values=row.v.map((s,k)=>{
+    const t=c.rows[0].v[k];
+    return s.trim()&&t.trim()?Math.round(Number(s)*10)-Math.round(Number(t)*10):null;
+  });
+  const parts=values.flatMap((v,k)=>v==null?[]:[k]);
+  return {c,i,values,parts,count:parts.length,total:values.reduce((n,v)=>n+Math.abs(v??0),0)};
+}
+function closest(items){
+  const ranked=items.filter(x=>x.count).sort((a,b)=>a.total*b.count-b.total*a.count);
+  const best=ranked[0];
+  return ranked.filter(x=>x.total*best.count===best.total*x.count);
+}
+// 정수 mm 합계를 0.01cm 단위로 환산한 뒤 표시할 때만 반올림한다.
+const avg=m=>Math.round(m.total*10/m.count)/100;
+function calculate(){
+  const pool=matches().filter(o=>base<0||o.i===base);
+  const cells=draft.rows.map(r=>pool.map(o=>measure(r,o.c,o.i)));
+  const groups=cells.map(g=>base<0?closest(g):g.filter(o=>o.count));
+  const winners=base<0?[]:closest(groups.flat());
+  const statuses=draft.rows.map((r,j)=>{
+    if(!r.v.some(v=>v.trim()))return 'NO_INPUT';
+    if(!pool.length)return 'NO_CLOTHES';
+    return groups[j].length?'MATCHED':'NO_COMMON_MEASUREMENTS';
+  });
+  return {groups,statuses,winners,win:groups.map(g=>g.some(m=>winners.includes(m)))};
+}
+function chooseBase(){
+  const opts=matches().map(({c,i})=>button('base:'+i,`${thumb(c)}<span class="grow"><b>${esc(c.name)}</b><span class="sub">${esc(label(c.rows[0].size))} · ${c.fit||'미평가'}</span></span>${base===i?icon('check'):''}`,'option'+(base===i?' on':''))).join('');
+  popup('기준 옷 선택',`<p>원하는 핏에 가장 가까운 내 옷 한 벌을 골라 주세요.</p>
+    <div class="stack">${opts}${base>=0?button('base:-1','선택 해제하고 자동 비교'):''}</div>`);
+}
+function difference(value,k){
+  if(value===null)return '<small>미입력</small>';
+  if(!value)return '<strong>0cm</strong><small>같아요</small>';
+  const wide=(draft.cat==='상의'?[1,2,5]:[1,2,3,5]).includes(k);
+  const adjective=wide?(value>0?'넓어요':'좁아요'):(value>0?'길어요':'짧아요');
+  return `<strong class="${value>0?'pos':'neg'}">${value>0?'+':'−'}${Math.abs(value)/10}cm</strong><small>${adjective}</small>`;
+}
+
+function resultTable(data){
+  const names=fields[draft.cat],auto=base===-1;
+  const cols=data.groups.flatMap((g,j)=>(g.length?g:[null]).map(m=>({m,j,r:draft.rows[j],win:data.win[j]})));
+  const row=(title,fn)=>`<tr><th scope="row">${title}</th>${cols.map(x=>`<td class="${x.win?'win':''}">${fn(x)}</td>`).join('')}</tr>`;
+  const line=row('상품 사이즈',({r,m,win,j})=>{
+    const title=`<div class="center size-title wrap">${esc(label(r.size))}${win?'<span class="tag">추천</span>':''}</div>`;
+    if(!m){
+      const reason={NO_INPUT:'상품 실측 미입력',NO_CLOTHES:'비교할 옷 없음',NO_COMMON_MEASUREMENTS:'공통 실측 없음'};
+      return title+'<small>'+reason[data.statuses[j]]+'</small>';
+    }
+    if(!auto)return title;
+    return title+`<div class="center match">${thumb(m.c)}<div><b>${esc(m.c.name)}</b><span class="result-label">${esc(label(m.c.rows[0].size))} · ${m.c.fit||'미평가'}</span></div></div>${data.groups[j].length>1?'<small>공동 1위</small>':''}`;
+  });
+  const score=row('평균 차이',({m})=>m?`<div class="score"><b>${avg(m)}cm</b><span>${m.count}개 부위</span></div>${m.count===1?`<small>${names[m.parts[0]]} 기준</small>`:''}`:'—');
+  const used=k=>cols.some(({m})=>m&&m.values[k]!==null);
+  const order=names.map((_,k)=>k).sort((a,b)=>Number(used(b))-Number(used(a)));
+  const body=order.map(k=>row(names[k],({m,r})=>{
+    if(!m)return `<small>${r.v[k]?'상품 '+esc(r.v[k])+'cm':'미입력'}</small>`;
+    const v=m.values[k],t=m.c.rows[0].v[k];
+    if(v===null)return `<small>${r.v[k]?'내 옷 ':t?'상품 ':''}미입력</small>`;
+    return difference(v,k)+`<small>내 옷 ${Number(t)} → 상품 ${Number(r.v[k])}</small>`;
+  })).join('');
+  const width=cols.length>2?'min-width:'+(96+128*cols.length)+'px':'';
+  return `<div class="surface results"><div class="scroll"><table style="${width}"><colgroup><col style="width:clamp(70px,21%,160px)"><col span="${cols.length}"></colgroup><tbody>${line+score+body}</tbody></table></div></div>`;
+}
+
+function resultsPage(){
+  const data=calculate(),auto=base<0,b=clothes[base];
+  const wins=draft.rows.filter((r,i)=>data.win[i]).map(r=>label(r.size));
+  const title=auto?'사이즈별로 가장 비슷한 내 옷':wins.length?`${esc(wins.join(' · '))} 추천`:'비교할 치수가 부족해요';
+  const hasCandidates=matches().length>0;
+  const desc=auto?(hasCandidates?'기준 옷을 고르면 그 옷에 가장 가까운 사이즈를 추천해요.':'같은 대분류의 옷을 등록하면 비교할 수 있어요.'):`기준 옷 · ${esc(b.name)} (${esc(label(b.rows[0].size))}) · ${esc(b.fit||'미평가')}`;
+  const bar=`<section class="basis surface">${auto?`<span class="lead">${icon('compare',24)}</span>`:thumb(b)}
+    <div class="grow"><div class="line ${auto?'':'accent'}">${title}</div><p>${desc}</p></div>
+    <div class="line actions">${hasCandidates?button('basis',auto?'기준 옷 선택':'기준 옷 변경','button primary'):''}${auto?'':button('base:-1','선택 해제')}</div></section>`;
+  const rowsWith=status=>draft.rows.filter((_,j)=>data.statuses[j]===status);
+  const missing=rowsWith('NO_COMMON_MEASUREMENTS');
+  const emptyRows=rowsWith('NO_INPUT');
+  const noClothes=data.statuses.includes('NO_CLOTHES');
+  let block='';
+  if(emptyRows.length||noClothes||missing.length){
+    const names=fields[draft.cat].filter((_,k)=>missing.some(r=>r.v[k]));
+    const sizes=rows=>esc(rows.map(r=>label(r.size)).join(' · '));
+    const messages=[];
+    if(emptyRows.length)messages.push(`${sizes(emptyRows)} 사이즈에 상품 치수를 추가해 주세요.`);
+    if(noClothes)messages.push(`옷장에 ${draft.cat}가 없어요.`);
+    if(missing.length)messages.push(`${sizes(missing)} 사이즈와 ${auto?'내 옷':'기준 옷'}에 공통 실측이 없어요. 내 옷에 ${names.join(', ')} 치수를 추가해 보세요.`);
+    const detail=messages.join('<br>');
+    block=`<div class="inline spread wrap" style="margin-bottom:14px"><div class="grow" style="min-width:170px">${detail}</div><div class="row">
+      ${noClothes||missing.length?button(noClothes?'newClothes':'improve',noClothes?draft.cat+' 등록하기':'내 옷 실측 추가'):''}
+      ${button(source>=0?'sourceEdit':'input','상품 실측 수정')}</div></div>`;
+  }
+  shell(`<div class="spread crumb">${back(source>=0?'sourceDetail':'input',source>=0?'저장 상품 보기':'입력 수정')}${source>=0?'':button('newProduct',icon('save')+'상품 저장')}</div>
+    <div class="line"><h1 tabindex="-1">비교 결과</h1><span class="tag green">${draft.cat}</span></div>
+    ${bar}${block}${resultTable(data)}${data.statuses.includes('MATCHED')?'<p class="note">차이는 상품 실측에서 내 옷 실측을 뺀 값이에요. 미입력 부위는 평균에서 제외해요.</p>':''}`);
+}
+
+const priceText=c=>c.price!=null&&c.price!==''?Number(c.price).toLocaleString('ko-KR')+'원':'가격 미입력';
+const labels=c=>c.rows.map(r=>esc(label(r.size))).join(' · ')||'사이즈 없음';
+const summary=c=>c.rows[0]?.v.flatMap((s,k)=>s?[`${fields[c.cat][k]} ${esc(s)}cm`]:[]).join(' · ')||'실측 미입력';
+function listPage(){
+  const wardrobe=page===7,items=wardrobe?clothes:products;
+  const title=wardrobe?'내 옷장':'저장한 상품';
+  const action=wardrobe?'newClothes':'nav:2',name=wardrobe?'내 옷 등록하기':'새 상품 비교';
+  // 화면에서만 정렬해 상세·수정 대상의 원래 인덱스를 유지한다.
+  const ordered=items.map((c,i)=>({c,i})).sort((a,b)=>(b.c.savedAt??0)-(a.c.savedAt??0)||b.i-a.i);
+  const cards=ordered.map(({c,i})=>button('view:'+i,`${thumb(c)}<span class="grow"><small>${c.cat}${!wardrobe&&c.brand?' '+esc(c.brand):''}</small><b>${esc(c.name)}</b><span class="sub">${labels(c)} · ${wardrobe?c.fit:priceText(c)}</span></span>${icon('right')}`,'surface item')).join('');
+  shell((wardrobe?'':back('nav:2','사이즈 비교'))+head(title,`총 ${items.length}${wardrobe?'벌':'개'}`,items.length?button(action,icon('add')+name,'button primary'):'')+
+  (items.length?`<section class="cards">${cards}</section>`:empty(wardrobe?'옷장이 비어 있어요':'저장한 상품이 없어요',wardrobe?'자주 입는 옷을 먼저 등록해 보세요.':'사이즈를 비교하고 마음에 드는 상품을 저장해 보세요.',action,name)));
+}
+function detailPage(){
+  const wardrobe=page===8,c=(wardrobe?clothes:products)[selected];
+  const width=c.rows.length>2?'min-width:'+(120+c.rows.length*85)+'px':'';
+  const header=`<div class="line">${thumb(c)}<div class="grow"><p>${c.cat} ${esc(c.brand)}</p><h2>${esc(c.name)}</h2>
+    <p>${wardrobe?c.fit+(c.reason?' · '+c.reason:''):priceText(c)}</p></div></div>`;
+  const table=c.rows.length?`<div class="scroll"><table style="${width}">
+    <thead><tr><th scope="row">사이즈</th>${c.rows.map(r=>`<th>${esc(label(r.size))}</th>`).join('')}</tr></thead><tbody>
+    ${fields[c.cat].map((name,k)=>`<tr><th scope="row">${name}</th>${c.rows.map(r=>`<td>${r.v[k]?esc(r.v[k])+'cm':'<small>미입력</small>'}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>`:button('edit',icon('add')+'사이즈 추가');
+  const actions=wardrobe||!c.rows.length?'':`<div class="row">${button('buy','내 옷장에 등록하기','button grow')}${button('again','다시 비교하기','button primary grow')}</div>`;
+  shell(`<div class="spread crumb">${back(wardrobe?'nav:7':'nav:4',wardrobe?'내 옷장':'저장한 상품')}${button('edit',icon('edit',16)+'수정')}</div>
+  <section class="surface pad stack"><h1 tabindex="-1">${wardrobe?'내 옷 상세':'저장 상품 상세'}</h1>
+  ${header}${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">상품 페이지 열기 ↗</a>`:''}
+  <div class="section">${table}</div>${actions}</section>
+  <div class="spread" style="margin-top:12px"><span></span>${button('delete',wardrobe?'옷 삭제':'상품 삭제','text danger')}</div>`,true);
+}
+function chooseSize(){
+  const c=products[selected];
+  popup('구매한 사이즈',`<p>${esc(c.name)}에서 한 사이즈만 내 옷장에 복사해요.</p><div class="stack">${c.rows.map((r,i)=>button('copy:'+i,`<span class="grow"><b>${esc(label(r.size))}</b><span class="sub">${summary({cat:c.cat,rows:[r]})}</span></span>${icon('right')}`,'option')).join('')}</div>`);
+}
+function startForm(n,index=-1,data={}){
+  editing=index;origin=page;
+  form={name:'',brand:'',url:'',cat:draft.cat,rows:[blank()],fit:'미평가',reason:'',...copy(data)};
+  active=form.cat==='상의'?2:1;
+  show(n);
+}
+function input(key,title,max,more=''){
+  return `<label class="${key==='name'||key==='url'?'all':''}">${title}<input data-key="${key}" maxlength="${max}" value="${esc(form[key])}" ${more}></label>`;
+}
+function select(key,title,items){
+  return `<label>${title}<select data-key="${key}">${items.map(s=>`<option value="${esc(s)}" ${form[key]===s?'selected':''}>${esc(s)||'선택 안 함'}</option>`).join('')}</select></label>`;
+}
+function formPage(){
+  const wardrobe=page===9,edit=editing>=0;
+  const title=wardrobe?(edit?'내 옷 수정':'내 옷 등록'):(edit?'상품 수정':'상품 저장');
+  const extra=input('brand','브랜드',100)+(wardrobe?'':input('price','가격 (원)',10,'inputmode="numeric"'))+
+    input('url',wardrobe?'구매 상품 URL':'상품 URL',2048,'placeholder="https://"')+
+    `<label class="all">${wardrobe?'옷 사진':'상품 이미지'}<input type="file" accept="${photoTypes.join(',')}" id="photo">
+    <small>JPEG, PNG, WebP 중 한 장 · 최대 5MB</small></label>
+    ${form.photo?`<div class="line">${thumb(form)}${button('removePhoto','사진 제거','text danger')}</div>`:''}`;
+  const fit=select('fit','핏 만족 여부',['미평가','마음에 들어요','마음에 안 들어요'])+
+    (form.fit==='마음에 안 들어요'?select('reason','불만족 사유 (선택)',['','너무 큼','너무 작음','기장이 김','기장이 짧음']):'');
+  const message=origin===5&&!edit?'고른 사이즈만 복사했어요. 옷 이름을 확인해 주세요.':wardrobe?'옷 이름과 대분류만 입력해도 돼요.':'상품명과 대분류만 필수예요. 입력한 사이즈를 함께 저장해요.';
+  shell(`<div class="crumb">${back('cancelForm','취소')}</div>${head(title,message,tabs(form.cat))}
+    <section class="surface pad stack">
+    <div class="fields">${input('name',wardrobe?'옷 이름 *':'상품명 *',wardrobe?100:200,wardrobe?'placeholder="예) 회색 출근 니트"':'placeholder="예) 겨울 니트"')}</div>
+    <div>${grid(form,wardrobe)}</div>
+    ${wardrobe?`<div class="section fields">${fit}</div>`:''}
+    <details class="section" ${form.extra?'open':''} id="extra"><summary>상세 정보 <small>선택</small></summary><div class="fields">${extra}</div></details>
+    <div class="row section">${button('cancelForm','취소','button grow big')}${button('save',edit?'수정 완료':wardrobe?'등록하기':'상품 저장','button primary grow big')}</div></section>`,true);
+}
+function save(){
+  const wardrobe=page===9;
+  const items=wardrobe?clothes:products;
+  if(!form.name.trim())return fail(wardrobe?'옷 이름을 입력해 주세요.':'상품명을 입력해 주세요.',$('[data-key="name"]'));
+  if(!validateRows(form))return;
+  if(form.price&&(!/^\d+$/.test(form.price)||Number(form.price)>2147483647))
+    return fail('가격은 0~2,147,483,647원 사이의 정수로 입력해 주세요.',$('[data-key="price"]'));
+  if(form.url.trim()&&(!/^https?:\/\//i.test(form.url.trim())||!URL.canParse(form.url.trim())))return fail('http 또는 https로 시작하는 주소를 입력해 주세요.',$('[data-key="url"]'));
+  form.name=form.name.trim();form.url=form.url.trim();
+  if(form.fit!=='마음에 안 들어요')form.reason='';
+  form.rows.forEach(r=>{r.size=r.size.trim();r.v=r.v.map(v=>v.trim())});
+  const pos=editing===-1?items.length:editing;
+  form.savedAt=++saveOrder;
+  items[pos]=form;
+  form=null;
+  if(wardrobe&&(origin===2||origin===3)){
+    const reset=base!==-1&&clothes[base].cat!==draft.cat;
+    if(reset)base=-1;
+    show(origin);
+    toast(reset?'대분류가 바뀌어 자동 비교로 돌아왔어요.':'옷장에 저장했어요.');
+    return;
+  }
+  selected=pos;
+  if(!wardrobe){source=pos;draft=copy(items[pos]);base=-1}
+  show(wardrobe?8:5);
+  toast(wardrobe?'내 옷장에 저장했어요.':'상품을 저장했어요.');
+}
+
+function loginPage(){
+  shell(`<div class="surface login stack">${brand}
+    <div class="line-art">${garment('상의','#c7d9ce')}</div>
+    <h1 tabindex="-1">입던 옷에서 찾는<br>나에게 맞는 사이즈</h1>
+    <p>카카오와 구글은 이메일이 같아도<br>각자의 옷장을 사용해요.</p>
+    ${button('signin:0','카카오로 시작하기','button primary big')}
+    ${button('signin:1','구글로 시작하기','button big')}
+    <small>와이어프레임에서는 실제 계정을 연결하지 않아요.</small></div>`,true);
+}
+function accountMenu(){
+  popup('계정 메뉴',`<p>${provider} 예시 계정 · 내 옷 ${clothes.length}벌</p><div class="stack">
+    ${button('empty','빈 옷장 체험')}${button('reset','니트 예시로 초기화')}${button('logout','로그아웃')}${button('leave','회원 탈퇴','button danger')}</div>`);
+}
+function initial(empty=false){
+  clothes=empty?[]:seed();products=[];draft=empty?{cat:'상의',rows:[blank()]}:example();
+  form=null;selected=-1;source=-1;base=-1;active=2;
+}
+function logout(remove){
+  if(remove)accounts.delete(provider);
+  else accounts.set(provider,{clothes,products});
+  initial(true);show(1);
+}
+function render(){
+  [null,loginPage,inputPage,resultsPage,listPage,detailPage,formPage,listPage,detailPage,formPage][page]();
+}
+function show(n){
+  if(modal.open)modal.close();
+  page=n;
+  render();window.scrollTo(0,0);
+  $('h1')?.focus({preventScroll:true});
+}
+function navigate(n){
+  if(form){
+    confirmBox('작성을 중단할까요?','저장하지 않은 변경 내용은 사라져요.','나가기',()=>{form=null;navigate(n)});
+    return;
+  }
+  if(n===2&&source>=0){
+    draft={cat:'상의',rows:[blank()]};source=-1;active=2;
+  }
+  base=-1;show(n);
+}
+function action(key,k){
+  const d=current(),wardrobe=page===8;
+  switch(key){
+    case 'dismiss':modal.close();break;
+    case 'confirm':modal.close();confirmAction();break;
+    case 'nav':navigate(k);break;
+    case 'cat':changeCat(k);break;
+    case 'add':d.rows.push(blank());refreshGrid(d.rows.length-1);break;
+    case 'remove':{
+      const remove=()=>{d.rows.splice(k,1);refreshGrid()};
+      if(page===6&&editing>=0)confirmBox('사이즈를 삭제할까요?',`${esc(label(d.rows[k].size))}의 실측을 지워요. 수정 완료 후 복구할 수 없어요. 옷장에 등록한 옷은 유지돼요.`,'삭제',remove,true);
+      else remove();
+      break;
+    }
+    case 'guide':help();break;
+    case 'part':mark(k);if(!modal.open&&(!$('#guide')||matchMedia('(max-width:740px)').matches))help();break;
+    case 'compare':if(validateRows(draft,true)){source=-1;base=-1;show(3)}break;
+    case 'basis':chooseBase();break;
+    case 'base':base=k;show(3);break;
+    case 'input':base=-1;show(2);break;
+    case 'improve':{
+      if(base>=0){startForm(9,base,clothes[base]);break}
+      popup('실측을 추가할 옷',`<div class="stack">${matches().map(({c,i})=>button('improveItem:'+i,`${thumb(c)}<span class="grow">${esc(c.name)}<p>${summary(c)}</p></span>${icon('right')}`,'option')).join('')}</div>`);
+      break;
+    }
+    case 'improveItem':startForm(9,k,clothes[k]);break;
+    case 'view':selected=k;show(page===7?8:5);break;
+    case 'newClothes':startForm(9);break;
+    case 'newProduct':startForm(6,-1,{cat:draft.cat,rows:draft.rows});break;
+    case 'edit':startForm(wardrobe?9:6,selected,(wardrobe?clothes:products)[selected]);break;
+    case 'removePhoto':form.photo='';render();break;
+    case 'save':save();break;
+    case 'cancelForm':form=null;show(origin);break;
+    case 'sourceDetail':selected=source;show(5);break;
+    case 'sourceEdit':selected=source;show(5);startForm(6,source,products[source]);break;
+    case 'again':draft=copy(products[selected]);source=selected;base=-1;show(3);break;
+    case 'buy':chooseSize();break;
+    case 'copy':{
+      const c=products[selected];startForm(9,-1,{name:c.name.length<=100?c.name:'',cat:c.cat,rows:[c.rows[k]]});break;
+    }
+    case 'delete':{
+      const entries=wardrobe?clothes:products;
+      confirmBox('삭제할까요?',`${esc(entries[selected].name)}${wardrobe?' 옷':' 상품'}과 이미지는 복구할 수 없어요. ${wardrobe?'원본 상품은':'옷장에 등록한 옷은'} 유지돼요.`,'삭제',()=>{
+        entries.splice(selected,1);
+        if(!wardrobe&&source>=0){source=-1;draft={cat:'상의',rows:[blank()]}}
+        base=-1;show(wardrobe?7:4);toast('삭제했어요.');
+      },true);break;
+    }
+    case 'account':accountMenu();break;
+    case 'reset':
+    case 'empty':{
+      const empty=key==='empty';
+      confirmBox(empty?'빈 옷장으로 시작할까요?':'예시를 초기화할까요?','현재 와이어프레임에서 입력한 내용과 저장한 예시가 초기화돼요.','시작하기',()=>{
+        accounts.clear();provider='카카오';initial(empty);show(2);
+      });break;
+    }
+    case 'logout':logout(false);break;
+    case 'leave':confirmBox('회원 탈퇴',`${provider} 계정의 옷, 상품, 사진이 즉시 삭제되며 이전 상태로 복구할 수 없어요. 모든 기기에서 로그아웃돼요.`,'탈퇴하기',()=>logout(true),true);break;
+    case 'signin':{
+      provider=k?'구글':'카카오';
+      const data=accounts.get(provider);
+      clothes=data?.clothes??[];products=data?.products??[];show(2);break;
+    }
+  }
+}
+document.addEventListener('click',e=>{
+  const target=e.target.closest('[data-act]');
+  if(!target)return;
+  const [key,i]=target.dataset.act.split(':');
+  action(key,Number(i));
+});
+document.addEventListener('focusin',e=>{
+  if(e.target.dataset.row>=0)mark(Number(e.target.dataset.row));
+});
+document.addEventListener('input',e=>{
+  const el=e.target,{row,col,key}=el.dataset;
+  if($('#err'))$('#err').textContent='';
+  el.removeAttribute('aria-invalid');
+  if(row!==undefined){
+    const r=current().rows[col];
+    if(row==='-1')r.size=el.value;
+    else r.v[row]=el.value;
+  }
+  if(key&&form)form[key]=el.value;
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.key==='fit')render();
+  if(el.id==='photo'&&el.files[0]){
+    const file=el.files[0];
+    const reject=message=>{el.value='';return fail(message,el)};
+    if(el.files.length>1)return reject('사진을 한 장만 선택해 주세요.');
+    if(file.size>photoMaxBytes)return reject('5MB 이하의 사진을 선택해 주세요.');
+    if(!photoTypes.includes(file.type))return reject('JPEG, PNG, WebP 사진을 선택해 주세요.');
+    form.photo=URL.createObjectURL(file);render();
+  }
+});
+document.addEventListener('toggle',e=>{
+  if(e.target.id==='extra'&&form&&e.target.isConnected)form.extra=e.target.open;
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.dataset.row!==undefined&&!e.isComposing){
+    e.preventDefault();
+    const row=Number(e.target.dataset.row)+1,col=Number(e.target.dataset.col);
+    const next=row<6?$(`[data-col="${col}"][data-row="${row}"]`):$(`[data-col="${col+1}"][data-row="-1"]`);
+    (next||$('[data-act="compare"]')||$('[data-act="save"]'))?.focus();
+  }
+});
+render();
+</script>
+</body>
+</html>
