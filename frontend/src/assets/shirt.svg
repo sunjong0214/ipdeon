@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 420" fill="none">
+  <defs>
+    <pattern id="rib" width="4" height="6" patternUnits="userSpaceOnUse">
+      <rect width="4" height="6" fill="#a4c3af"/>
+      <path d="M2 0v6" stroke="#87ab97"/>
+    </pattern>
+    <linearGradient id="fabric" x1="0" y1="0" x2="0.65" y2="1">
+      <stop stop-color="#d6e8da"/>
+      <stop offset="1" stop-color="#afceba"/>
+    </linearGradient>
+  </defs>
+  <circle cx="240" cy="212" r="191" fill="#e5efe7"/>
+  <ellipse cx="239" cy="384" rx="137" ry="8" fill="#214f3e" opacity=".08"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M224 41a16 16 0 1 1 25 13l-9 6v18" stroke="#3d574e" stroke-width="5"/>
+    <path d="M128 140Q135 125 211 92Q240 77 269 92Q345 125 352 140" stroke="#906139" stroke-width="21"/>
+    <path d="M128 139Q135 124 211 91Q240 76 269 91Q345 124 352 139" stroke="#dbab75" stroke-width="17"/>
+    <g stroke="#284b40" stroke-width="2.4">
+      <path d="M195 98C218 106 262 106 285 98L345 123Q358 129 366 149L428 306L386 323L333 213L338 335Q240 347 142 335L147 213L94 323L52 306L114 149Q122 129 135 123Z" fill="url(#fabric)"/>
+      <path d="M195 98Q240 115 285 98C280 150 200 150 195 98Z" fill="#89b19a"/>
+      <path d="M195 98L205 96C213 134 267 134 275 96L285 98C278 153 202 153 195 98Z" fill="url(#rib)"/>
+      <path d="M144 335Q240 347 336 335V356Q240 368 144 356ZM55 307L91 322L83 342L47 327ZM425 307L389 322L397 342L433 327Z" fill="url(#rib)"/>
+    </g>
+    <path d="M135 125Q154 157 147 213M345 125Q326 157 333 213" stroke="#578674" stroke-width="2"/>
+    <path d="M141 122Q160 156 153 213M339 122Q320 156 327 213M145 329Q240 340 335 329M191 102C198 157 282 157 289 102" stroke="#578674" stroke-width="1.4" stroke-dasharray="3 4"/>
+    <path d="M146 221L169 279L150 266L144 334L161 308M334 221L311 279L330 266L336 334L319 308" fill="#658e79" opacity=".19"/>
+    <g stroke="#096355" stroke-width="2">
+      <path d="M147 218H333M147 210V226M333 210V226"/>
+      <path d="M286 99H451M336 356H451" stroke-dasharray="3 6" opacity=".5"/>
+      <path d="M445 99V356M438 99H452M438 356H452"/>
+    </g>
+    <g fill="#096355">
+      <rect x="197" y="200" width="86" height="36" rx="18"/>
+      <rect x="427" y="185" width="36" height="86" rx="18"/>
+    </g>
+    <g fill="white" font-family="Arial,sans-serif" font-weight="bold" font-size="17" text-anchor="middle">
+      <text x="240" y="224">54 cm</text>
+      <text transform="translate(445 228) rotate(90)" y="6">68 cm</text>
+    </g>
+  </g>
+</svg>
