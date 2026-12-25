@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
+import { Account } from '@/Account'
 import { cn } from '@/lib/utils'
 import shirt from '@/assets/shirt.svg'
 
 async function checkServer({ signal }: { signal: AbortSignal }) {
   const response = await fetch('/actuator/health', {
     cache: 'no-store',
+    credentials: 'omit',
     signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
   })
   if (!response.ok || (await response.json()).status !== 'UP') {
@@ -54,7 +56,7 @@ export function App() {
         <ServerStatus />
       </header>
       <main className="grid flex-1 content-center items-center gap-7 py-6 text-center md:grid-cols-2 md:gap-4 md:py-10 md:text-left">
-        <img className="mx-auto w-full max-w-84 md:order-last md:max-w-none" src={shirt} alt="가슴 단면과 총장을 표시한 맨투맨 실측 예시" />
+        <img className="mx-auto w-full max-w-52 sm:max-w-64 md:order-last md:max-w-none" src={shirt} alt="가슴 단면과 총장을 표시한 맨투맨 실측 예시" />
         <div>
           <h1 className="text-[clamp(2rem,4.5vw,3.75rem)] leading-[1.24] font-bold tracking-[-0.065em]">
             입던 옷에서 찾는<br />
@@ -63,9 +65,9 @@ export function App() {
           <p className="mt-5 text-base leading-relaxed text-muted-foreground md:text-lg">
             내 옷과 새 상품의 실측을 비교해<br />평소 즐겨 입는 핏을 찾아보세요.
           </p>
-          <p className="mt-8 inline-flex rounded-full bg-muted px-4 py-2 text-sm font-semibold text-primary">
-            카카오·구글 로그인을 준비하고 있어요
-          </p>
+          <div className="mx-auto mt-7 max-w-92 md:mx-0">
+            <Account />
+          </div>
         </div>
       </main>
     </div>

@@ -33,6 +33,12 @@ JPA 엔티티는 테이블과의 매핑을 담당한다. 도메인 모델은 기
 
 구현 후 [로그인 유지 검증](wardrobe-mvp.md#로그인-유지-검증)에서 서버 만료 시각, 응답 쿠키, 브라우저를 다시 열었을 때의 로그인 상태를 함께 확인한다.
 
+### 로그인 성공 시 CSRF 토큰 준비
+
+카카오·구글 로그인 직후 같은 세션에서 첫 조회 요청이 겹치면 두 요청이 각각 CSRF 토큰을 만들고 같은 세션 속성을 삽입할 수 있다. [Spring Security의 인증 처리](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)에서 기존 토큰을 정리한 뒤 실행되는 `SocialLogin.success`에서 요청 속성의 `CsrfToken.getToken()`을 호출한다. 이때 지연된 생성을 완료하면 Spring Session JDBC가 리다이렉트 응답을 보내기 전에 인증 정보와 CSRF 토큰을 저장한다.
+
+브라우저는 기존대로 `GET /api/v1/me`에서 토큰을 받는다. [Spring Security의 요청별 마스킹](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html)으로 응답 문자열이 달라질 수 있다. [로그인 직후 CSRF 검증](wardrobe-mvp.md#로그인-직후-csrf-검증)에서는 첫 조회 전후에 저장된 속성과 각 응답 토큰으로 로그아웃할 수 있는지를 확인한다.
+
 ### API 응답과 예외 처리
 
 컨트롤러는 성공 시 응답 DTO를 반환한다. 201의 `Location`이나 204처럼 상태·헤더를 지정할 때는 `ResponseEntity`를 사용한다. [오류 응답 형식](api-design.md#7-오류와-구현-전-확인-사항)은 웹 계층에서 [Spring ProblemDetail](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html)로 만든다. 도메인에는 HTTP 타입을 두지 않는다.

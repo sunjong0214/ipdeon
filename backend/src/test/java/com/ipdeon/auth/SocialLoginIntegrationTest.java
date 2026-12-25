@@ -1,0 +1,415 @@
+package com.ipdeon.auth;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.ipdeon.MySqlTest;
+import com.ipdeon.member.application.MemberLoginService;
+import com.ipdeon.member.domain.Member;
+import com.ipdeon.member.domain.MemberRepository;
+import com.ipdeon.member.domain.Provider;
+import com.ipdeon.member.domain.SocialIdentity;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "KAKAO_CLIENT_ID=kakao-test", "KAKAO_CLIENT_SECRET=test",
+        "GOOGLE_CLIENT_ID=google-test", "GOOGLE_CLIENT_SECRET=test"
+})
+@ActiveProfiles("oauth")
+@EnabledIf("databaseAvailable")
+class SocialLoginIntegrationTest extends MySqlTest {
+    private static HttpServer provider;
+    private static RSAKey signingKey;
+    private static volatile String kakaoInfo;
+    private static volatile String googleToken;
+
+    @LocalServerPort int port;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired JsonMapper json;
+    @Autowired MemberRepository members;
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        String prefix = "spring.security.oauth2.client.provider.";
+        registry.add(prefix + "kakao.token-uri", () -> endpoint("/token"));
+        registry.add(prefix + "kakao.user-info-uri", () -> endpoint("/user"));
+        registry.add(prefix + "google.token-uri", () -> endpoint("/google"));
+        registry.add(prefix + "google.jwk-set-uri", () -> endpoint("/keys"));
+    }
+
+    private static String endpoint(String path) {
+        return "http://127.0.0.1:" + provider.getAddress().getPort() + path;
+    }
+
+    @BeforeAll
+    static void startProvider() throws Exception {
+        signingKey = new RSAKeyGenerator(2048).keyID("test").generate();
+        provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        provider.createContext("/token", exchange -> respond(exchange, """
+                {"access_token":"test","token_type":"bearer","expires_in":300}
+                """));
+        provider.createContext("/user", exchange -> respond(exchange, kakaoInfo));
+        provider.createContext("/keys", exchange -> respond(exchange, new JWKSet(signingKey.toPublicJWK()).toString()));
+        provider.createContext("/google", exchange -> respond(exchange, """
+                {"access_token":"test","token_type":"bearer","expires_in":300,"id_token":"%s"}
+                """.formatted(googleToken)));
+        provider.start();
+    }
+
+    private static void respond(HttpExchange exchange, String body) throws IOException {
+        try (exchange) {
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+        }
+    }
+
+    @AfterAll
+    static void stopProvider() {
+        if (provider != null) {
+            provider.stop(0);
+        }
+    }
+
+    @Test
+    void firstLoginAndSubsequentLoginsUseOnlyProviderAndId() throws Exception {
+        String id = Long.toString(System.currentTimeMillis());
+        kakaoInfo = "{\"id\":" + id + ",\"email\":\"same@example.org\"}";
+        String kakao = finish(start("kakao"));
+        var me = get("/api/v1/me", kakao);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(header(me, "Cache-Control")).isEqualTo("no-store");
+        assertThat(json.readTree(me.body()).get("provider").asString()).isEqualTo("KAKAO");
+        assertThat(csrf(me)).isNotBlank();
+        long kakaoId = memberId(Provider.KAKAO, id);
+        var google = google(id, "same@example.org");
+        assertThat(json.readTree(get("/api/v1/me", google).body()).get("provider").asString()).isEqualTo("GOOGLE");
+        long googleId = memberId(Provider.GOOGLE, id);
+        assertThat(googleId).isNotEqualTo(kakaoId);
+        google(id, "changed@example.org");
+        assertThat(memberId(Provider.GOOGLE, id)).isEqualTo(googleId);
+        google("Ab" + id, "same@example.org");
+        google("ab" + id, "same@example.org");
+        assertThat(memberId(Provider.GOOGLE, "Ab" + id)).isNotEqualTo(memberId(Provider.GOOGLE, "ab" + id));
+    }
+
+    @Test
+    void rejectsMissingOrMismatchedStateAndMissingIdentifier() throws Exception {
+        var wrongProvider = start("google");
+        String id = UUID.randomUUID().toString();
+        sign(wrongProvider, id, "same@example.org");
+        assertFailed(get("/login/oauth2/code/kakao?code=example&state=" + wrongProvider.state(), wrongProvider.cookie()));
+        assertThat(members.find(new SocialIdentity(Provider.GOOGLE, id))).isEmpty();
+        var flow = start("kakao");
+        assertFailed(get(flow.callback() + "?code=example", flow.cookie()));
+        assertFailed(get(flow.callback() + "?code=example&state=wrong", flow.cookie()));
+        kakaoInfo = "{\"email\":\"same@example.org\"}";
+        assertFailed(callback(flow, "code=example"));
+        assertThat(get("/api/v1/me", flow.cookie()).statusCode()).isEqualTo(401);
+        var google = start("google");
+        sign(google, null, "same@example.org");
+        assertFailed(callback(google, "code=example"));
+        assertThat(get("/api/v1/me", google.cookie()).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void onlyExplicitUserCancellationWithValidStateIsSilent() throws Exception {
+        var flow = start("kakao");
+        String denial = "error=access_denied&error_description=User%20denied%20access";
+        assertFailed(get(flow.callback() + "?state=wrong&" + denial, flow.cookie()));
+        var redirect = location(callback(flow, denial));
+        assertThat(redirect.getPath()).isEqualTo("/");
+        assertThat(redirect.getQuery()).isNull();
+        assertFailed(callback(start("google"), "error=access_denied"));
+        assertFailed(callback(start("kakao"), "error=access_denied"));
+    }
+
+    @Test
+    void onlyAuthenticatedRequestsRenewTheSessionAndExpiredCookiesCannotRestoreIt() throws Exception {
+        String id = Long.toString(System.currentTimeMillis());
+        String cookie = google(id, "login@example.org");
+        long member = memberId(Provider.GOOGLE, id);
+        age(member, 6);
+        long beforeHealth = expiry(member);
+        assertThat(get("/actuator/health", cookie).statusCode()).isEqualTo(200);
+        assertThat(expiry(member)).isEqualTo(beforeHealth);
+        var renewed = get("/api/v1/me", cookie);
+        assertThat(renewed.statusCode()).isEqualTo(200);
+        assertThat(header(renewed, "Set-Cookie")).contains(cookie, "Max-Age=604800", "HttpOnly", "SameSite=Lax");
+        assertThat(expiry(member)).isGreaterThan(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(6));
+        age(member, 7);
+        var expired = get("/api/v1/me", cookie);
+        assertThat(expired.statusCode()).isEqualTo(401);
+        assertThat(expired.body()).contains("AUTH_REQUIRED");
+        assertThat(expired.headers().allValues("Set-Cookie")).noneMatch(value -> value.contains("Max-Age=604800"));
+    }
+
+    @Test
+    void csrfFailurePreservesSessionAndLogoutOnlyInvalidatesCurrentDevice() throws Exception {
+        String id = Long.toString(System.currentTimeMillis());
+        String pc = google(id, "test@example.org");
+        String phone = google(id, "test@example.org");
+        assertThat(logout(null, null).statusCode()).isEqualTo(401);
+        var forbidden = logout(pc, null);
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+        assertThat(forbidden.body()).contains("INVALID_CSRF");
+        var current = get("/api/v1/me", pc);
+        assertThat(current.statusCode()).isEqualTo(200);
+        var result = logout(pc, csrf(current));
+        assertThat(result.statusCode()).isEqualTo(204);
+        assertThat(result.body()).isEmpty();
+        assertThat(result.headers().allValues("Set-Cookie")).singleElement().asString().contains("Max-Age=0");
+        assertThat(get("/api/v1/me", pc).statusCode()).isEqualTo(401);
+        assertThat(get("/api/v1/me", phone).statusCode()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"KAKAO, 2", "GOOGLE, 2", "GOOGLE, 10"})
+    void concurrentFirstSessionReadsUseTheTokenSavedByLogin(Provider provider, int count) throws Exception {
+        // 로그아웃은 세션을 종료하므로 응답별로 독립된 로그인에서 유효성을 확인한다.
+        for (int index = 0; index < count; index++) {
+            String id = Long.toString(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE));
+            String cookie = switch (provider) {
+                case KAKAO -> {
+                    kakaoInfo = "{\"id\":" + id + "}";
+                    yield finish(start("kakao"));
+                }
+                case GOOGLE -> google(id, "test@example.org");
+            };
+            long member = memberId(provider, id);
+            byte[] before = storedCsrf(member);
+            assertThat(before).isNotEmpty();
+
+            var responses = concurrentSessionReads(cookie, count);
+            for (var response : responses) {
+                assertThat(response.statusCode()).isEqualTo(200);
+                assertThat(json.readTree(response.body()).get("provider").asString()).isEqualTo(provider.name());
+                assertThat(csrf(response)).isNotBlank();
+            }
+            assertThat(Arrays.equals(before, storedCsrf(member))).as("세션의 CSRF 속성 유지").isTrue();
+            assertThat(logout(cookie, csrf(responses.get(index))).statusCode()).isEqualTo(204);
+        }
+    }
+
+    private byte[] storedCsrf(long member) {
+        // 테스트마다 새 회원을 사용한다. queryForObject는 정확히 한 행이어야 성공한다.
+        return jdbc.queryForObject("""
+                SELECT a.ATTRIBUTE_BYTES
+                FROM SPRING_SESSION_ATTRIBUTES a
+                JOIN SPRING_SESSION s ON s.PRIMARY_ID = a.SESSION_PRIMARY_ID
+                WHERE s.PRINCIPAL_NAME = ? AND a.ATTRIBUTE_NAME = ?
+                """, byte[].class, Long.toString(member), HttpSessionCsrfTokenRepository.class.getName() + ".CSRF_TOKEN");
+    }
+
+    private List<HttpResponse<String>> concurrentSessionReads(String cookie, int count) throws Exception {
+        var ready = new CyclicBarrier(count);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pending = new ArrayList<Future<HttpResponse<String>>>();
+            for (int i = 0; i < count; i++) {
+                pending.add(pool.submit(() -> {
+                    ready.await(5, TimeUnit.SECONDS);
+                    return get("/api/v1/me", cookie);
+                }));
+            }
+            var results = new ArrayList<HttpResponse<String>>();
+            for (var request : pending) {
+                results.add(request.get(10, TimeUnit.SECONDS));
+            }
+            return results;
+        }
+    }
+
+    @Test
+    void reauthenticationReplacesThePreviousCsrfToken() throws Exception {
+        String id = UUID.randomUUID().toString();
+        String previous = google(id, "test@example.org");
+        String oldToken = csrf(get("/api/v1/me", previous));
+        var flow = start("google", previous);
+        sign(flow, id, "test@example.org");
+        String current = finish(flow);
+
+        var forbidden = logout(current, oldToken);
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+        assertThat(forbidden.body()).contains("INVALID_CSRF");
+        var me = get("/api/v1/me", current);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(logout(current, csrf(me)).statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void concurrentFirstLoginsResolveTheSameCommittedMember() throws Exception {
+        var identity = new SocialIdentity(Provider.GOOGLE, UUID.randomUUID().toString());
+        var bothRead = new CyclicBarrier(2);
+        var service = new MemberLoginService(new MemberRepository() {
+            public Optional<Member> find(SocialIdentity key) {
+                var existing = members.find(key);
+                if (existing.isEmpty()) {
+                    try {
+                        bothRead.await(5, TimeUnit.SECONDS);
+                    } catch (Exception ex) {
+                        throw new AssertionError(ex);
+                    }
+                }
+                return existing;
+            }
+
+            public Member create(SocialIdentity key) {
+                return members.create(key);
+            }
+        });
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> service.login(identity));
+            var second = pool.submit(() -> service.login(identity));
+            assertThat(first.get()).isEqualTo(second.get());
+            assertThat(memberId(Provider.GOOGLE, identity.userId())).isEqualTo(first.get().id());
+        }
+    }
+
+    private long expiry(long member) {
+        return jdbc.queryForObject("SELECT EXPIRY_TIME FROM SPRING_SESSION WHERE PRINCIPAL_NAME=?",
+                Long.class, Long.toString(member));
+    }
+
+    private void age(long member, int days) {
+        long last = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days);
+        assertThat(jdbc.update("UPDATE SPRING_SESSION SET LAST_ACCESS_TIME=?, EXPIRY_TIME=? WHERE PRINCIPAL_NAME=?",
+                last, last + TimeUnit.DAYS.toMillis(7), Long.toString(member))).isOne();
+    }
+
+    private long memberId(Provider provider, String id) {
+        return jdbc.queryForObject("SELECT id FROM members WHERE provider=? AND provider_user_id=?",
+                Long.class, provider.name(), id);
+    }
+
+    private record Login(String callback, String cookie, String state, String nonce) {
+    }
+
+    private Login start(String registration) throws Exception {
+        return start(registration, null);
+    }
+
+    private Login start(String registration, String existingCookie) throws Exception {
+        var start = get("/oauth2/authorization/" + registration, existingCookie);
+        var parameters = UriComponentsBuilder.fromUri(location(start)).build().getQueryParams();
+        String callback = "/login/oauth2/code/" + registration;
+        assertThat(URLDecoder.decode(parameters.getFirst("redirect_uri"), StandardCharsets.UTF_8)).endsWith(callback);
+        assertThat(parameters.getFirst("state")).isNotBlank();
+        String session = start.headers().firstValue("Set-Cookie").isPresent() ? cookie(start) : existingCookie;
+        assertThat(session).isNotBlank();
+        return new Login(callback, session, parameters.getFirst("state"), parameters.getFirst("nonce"));
+    }
+
+    private String google(String id, String email) throws Exception {
+        var flow = start("google");
+        sign(flow, id, email);
+        return finish(flow);
+    }
+
+    private void sign(Login flow, String id, String email) throws Exception {
+        var claims = new JWTClaimsSet.Builder().issuer("https://accounts.google.com")
+                .audience("google-test").subject(id).claim("email", email).claim("nonce", flow.nonce())
+                .issueTime(new Date()).expirationTime(Date.from(Instant.now().plusSeconds(300))).build();
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("test").build(), claims);
+        jwt.sign(new RSASSASigner(signingKey));
+        googleToken = jwt.serialize();
+    }
+
+    private String finish(Login flow) throws Exception {
+        var result = callback(flow, "code=example");
+        URI redirect = location(result);
+        assertThat(redirect.getPath()).isEqualTo("/");
+        assertThat(redirect.getQuery()).isNull();
+        assertThat(cookie(result)).isNotEqualTo(flow.cookie());
+        return cookie(result);
+    }
+
+    private HttpResponse<String> callback(Login flow, String query) throws Exception {
+        return get(flow.callback() + "?state=" + flow.state() + "&" + query, flow.cookie());
+    }
+
+    private static void assertFailed(HttpResponse<String> result) {
+        assertThat(location(result).getQuery()).isEqualTo("login=failed");
+    }
+
+    private static URI location(HttpResponse<String> response) {
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(302);
+        return URI.create(header(response, "Location"));
+    }
+
+    private static String header(HttpResponse<String> response, String name) {
+        return response.headers().firstValue(name).orElseThrow();
+    }
+
+    private static String cookie(HttpResponse<String> response) {
+        return header(response, "Set-Cookie").split(";")[0];
+    }
+
+    private String csrf(HttpResponse<String> me) {
+        return json.readTree(me.body()).get("csrfToken").asString();
+    }
+
+    private HttpResponse<String> get(String path, String cookie) throws Exception {
+        return client.send(request(path, cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> logout(String cookie, String csrf) throws Exception {
+        var request = request("/api/v1/logout", cookie);
+        if (csrf != null) {
+            request.header("X-CSRF-TOKEN", csrf);
+        }
+        return client.send(request.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest.Builder request(String path, String cookie) {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
+        return cookie == null ? request : request.header("Cookie", cookie);
+    }
+}

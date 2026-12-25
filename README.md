@@ -20,7 +20,7 @@
 
 사이즈 비교는 결과만 계산한다. 상품 저장은 입력한 모든 사이즈를 보관하고, 구매 후 옷장 등록은 선택한 한 사이즈를 독립된 옷으로 복사한다.
 
-현재는 첫 화면, 서버 연결 확인, DB 초기화와 인증 전 요청 차단까지 구현했다. 소셜 로그인과 옷장·비교·저장 기능은 아직 구현 전이다.
+현재는 카카오·구글 로그인, 회원 생성, 세션 확인·갱신과 현재 기기 로그아웃까지 구현했다. 로그인하면 첫 화면에 로그인 제공자와 로그아웃 버튼을 보여준다. 옷장 조회와 사이즈 비교 화면, 상품 저장, 회원 탈퇴는 후속 작업이다.
 
 ## 로컬 실행
 
@@ -39,6 +39,28 @@ $env:SPRING_PROFILES_ACTIVE = 'local'
 ```
 
 [서버 상태](http://localhost:8080/actuator/health)가 `{"status":"UP"}`이면 준비된 상태다. 로컬 프로필에서는 [Swagger UI](http://localhost:8080/swagger-ui/index.html)에서 구현한 컨트롤러를 확인할 수 있다. 설계한 API 전체는 [OpenAPI 명세](docs/openapi.yaml)에 있다.
+
+#### 카카오·구글 로그인 활성화
+
+기본 `local` 프로필은 키 없이 서버를 실행할 때 사용한다. 이 경우 로그인 버튼을 누르면 로그인 실패 안내가 표시된다. 실제 로그인에는 다음 두 콜백 주소를 각각 등록하고 백엔드에서 `oauth` 프로필을 함께 켠다.
+
+| 제공자 | 로컬 웹 앱의 리다이렉트 URI | 백엔드 환경변수 |
+| --- | --- | --- |
+| [카카오 로그인](https://developers.kakao.com/docs/ko/kakaologin/rest-api) | `http://localhost:5173/login/oauth2/code/kakao` | REST API 키 `KAKAO_CLIENT_ID`, 해당 키의 `KAKAO_CLIENT_SECRET` |
+| [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) | `http://localhost:5173/login/oauth2/code/google` | 웹 애플리케이션용 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+
+카카오는 REST API 키에서 카카오 로그인을 활성화한다. 구글은 `openid` 범위만 요청한다. 테스트용 앱이라면 로그인할 계정의 접근 권한도 확인한다. 아래 명령은 앞에서 DB 변수를 설정한 뒤 `backend`에서 실행한다. 키를 소스나 프론트엔드 환경변수에 넣지 않는다.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local,oauth'
+$env:KAKAO_CLIENT_ID = Read-Host '카카오 REST API 키'
+$env:KAKAO_CLIENT_SECRET = [System.Net.NetworkCredential]::new('', (Read-Host '카카오 시크릿' -AsSecureString)).Password
+$env:GOOGLE_CLIENT_ID = Read-Host '구글 클라이언트 ID'
+$env:GOOGLE_CLIENT_SECRET = [System.Net.NetworkCredential]::new('', (Read-Host '구글 시크릿' -AsSecureString)).Password
+.\gradlew.bat bootRun
+```
+
+브라우저에서 `http://localhost:5173`으로 접속한다. 포트나 호스트를 바꾸면 등록한 주소도 일치시킨다. 로그인 버튼은 [카카오 디자인 리소스](https://developers.kakao.com/tool/resource/login)와 [Google 브랜드 리소스](https://developers.google.com/identity/branding-guidelines)를 사용한다.
 
 ### 2. 프론트엔드
 
@@ -61,8 +83,11 @@ npm.cmd exec --yes --package=node-win-x64@24 --package=npm@11 -- npm run dev
 
 | 실행 위치 | 명령 | 확인 범위 |
 | --- | --- | --- |
-| `backend` | `.\gradlew.bat clean build` | 실행 JAR과 인증·CSRF 응답. Docker가 실행 중이면 Testcontainers가 MySQL 8.4에서 마이그레이션과 세션 저장도 검증한다. Docker가 없으면 DB 테스트 두 건을 건너뛴다. |
+| `backend` | `.\gradlew.bat clean build` | 실행 JAR과 인증·CSRF 응답. MySQL 8.4에서 마이그레이션, 회원 생성, 로그인 콜백, 세션과 쿠키를 검증한다. |
+| `frontend` | `npm.cmd test` | Node.js 24 내장 테스트로 세션 조회와 로그아웃 응답 처리 확인 |
 | `frontend` | `npm.cmd run build` | TypeScript 타입 검사와 Vite 배포용 빌드 |
+
+DB 테스트는 기본적으로 Docker와 Testcontainers를 사용한다. 별도 MySQL로 실행하려면 **테스트 전용 DB**를 준비하고 `IPDEON_TEST_DB_URL`, `IPDEON_TEST_DB_USERNAME`, `IPDEON_TEST_DB_PASSWORD`를 설정한다. 지정한 DB에는 마이그레이션과 테스트 회원·세션이 남는다. Docker와 별도 테스트 DB가 모두 없으면 DB 테스트를 건너뛴다. 로그인 테스트는 로컬에서 제공자 응답을 모의하므로 실제 키가 필요 없다.
 
 ## 데이터베이스
 
