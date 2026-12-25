@@ -142,6 +142,37 @@ class SocialLoginIntegrationTest extends MySqlTest {
     }
 
     @Test
+    void wardrobeRequiresAnActiveSessionAndUsesTheAuthenticatedMember() throws Exception {
+        String id = Long.toString(System.currentTimeMillis());
+        kakaoInfo = "{\"id\":" + id + "}";
+        String kakao = finish(start("kakao"));
+        long member = memberId(Provider.KAKAO, id);
+        jdbc.update("""
+                INSERT INTO clothes (member_id, name, category, created_at, updated_at)
+                VALUES (?, '회색 출근 니트', 'TOP', NOW(), NOW())
+                """, member);
+        var list = get("/api/v1/clothes", kakao);
+        assertThat(list.statusCode()).isEqualTo(200);
+        assertThat(list.body()).contains("회색 출근 니트");
+        assertThat(logout(kakao, csrf(get("/api/v1/me", kakao))).statusCode()).isEqualTo(204);
+        assertWardrobeUnauthorized(kakao);
+        assertWardrobeUnauthorized(null);
+
+        String google = google(id, "same@example.org");
+        var empty = get("/api/v1/clothes", google);
+        assertThat(empty.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(empty.body()).get("items").size()).isZero();
+        age(memberId(Provider.GOOGLE, id), 7);
+        assertWardrobeUnauthorized(google);
+    }
+
+    private void assertWardrobeUnauthorized(String cookie) throws Exception {
+        var result = get("/api/v1/clothes", cookie);
+        assertThat(result.statusCode()).isEqualTo(401);
+        assertThat(json.readTree(result.body()).get("code").asString()).isEqualTo("AUTH_REQUIRED");
+    }
+
+    @Test
     void rejectsMissingOrMismatchedStateAndMissingIdentifier() throws Exception {
         var wrongProvider = start("google");
         String id = UUID.randomUUID().toString();
