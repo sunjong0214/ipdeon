@@ -513,7 +513,7 @@ components:
       name: category
       in: query
       required: false
-      description: '생략하면 두 대분류를 모두 조회한다.'
+      description: '생략하면 두 대분류를 모두 조회한다. 지정할 때는 TOP 또는 BOTTOM 하나만 허용한다. 빈 값이나 같은 값을 포함한 중복 지정은 400 INVALID_INPUT으로 거절한다.'
       schema: {$ref: '#/components/schemas/Category'}
   schemas:
     Id: {type: integer, format: int64, minimum: 1}

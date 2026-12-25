@@ -12,8 +12,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.ipdeon.wardrobe.application.ClothingQueryService;
+
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +29,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityConfigTest {
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    ClothingQueryService clothes;
+
+    @Test
+    void wardrobeFailureDoesNotExposeInternalDetails() throws Exception {
+        var roles = List.of(new SimpleGrantedAuthority("ROLE_USER"));
+        var user = new DefaultOAuth2User(roles, Map.of("memberId", 42L), "memberId");
+        var kakao = new OAuth2AuthenticationToken(user, roles, "kakao");
+        when(clothes.list(42L, null)).thenThrow(new IllegalStateException("internal-db-detail"));
+        mvc.perform(get("/api/v1/clothes").with(authentication(kakao)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("internal-db-detail"))));
+    }
 
     @Test
     void anonymousReadRequiresLoginWithoutCreatingASession() throws Exception {

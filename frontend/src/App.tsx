@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Account } from '@/Account'
+import { useState } from 'react'
+import { Account, LoginButtons } from '@/Account'
+import { useSession } from '@/useSession'
+import { useClothes } from '@/wardrobe/useClothes'
+import { ComparisonHome } from '@/wardrobe/ComparisonHome'
+import { WardrobePage } from '@/wardrobe/WardrobePage'
 import { cn } from '@/lib/utils'
 import shirt from '@/assets/shirt.svg'
 
@@ -45,14 +50,70 @@ function ServerStatus() {
   )
 }
 
+function Brand() {
+  return (
+    <div className="flex items-center gap-2 text-2xl font-black tracking-tighter">
+      <img src="/hanger.svg" width="36" height="36" alt="" />
+      입던
+    </div>
+  )
+}
+
+type SignedIn = Pick<ReturnType<typeof useSession>, 'endSession' | 'signOut' | 'loggingOut' | 'notice'> & {
+  provider: 'KAKAO' | 'GOOGLE'
+}
+
+function Home({ provider, endSession, signOut, loggingOut, notice }: SignedIn) {
+  const [wardrobe, setWardrobe] = useState(false)
+  const clothes = useClothes(endSession)
+  const tab = 'flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-3 border-transparent px-2 py-4 font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary md:flex-none md:px-5 md:py-6'
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
+      <header className="flex min-h-18 items-center justify-between gap-2 border-b border-border">
+        <Brand />
+        <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0">
+          <button type="button" aria-pressed={!wardrobe} className={tab} onClick={() => setWardrobe(false)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
+              <path d="m3 15 12-12 6 6-12 12-6-6Zm3-3 3 3m0-6 2 2m1-5 3 3" />
+            </svg>
+            사이즈 비교
+          </button>
+          <button type="button" aria-pressed={wardrobe} className={tab} onClick={() => setWardrobe(true)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
+              <path d="M4 21V3h16v18H4Zm8-18v18M9 11v2m6-2v2" />
+            </svg>
+            내 옷장
+          </button>
+        </nav>
+        <Account provider={provider} loggingOut={loggingOut} signOut={signOut} />
+      </header>
+      {notice && <p role="alert" className="mt-4 text-red-800">{notice}</p>}
+      <main className="py-8 md:py-12">
+        {clothes.isError ? (
+          <div role="alert" className="py-20 text-center">
+            <p>옷장을 불러오지 못했어요.</p>
+            <button type="button" onClick={() => void clothes.refetch()}
+              className="mt-4 cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-white">다시 시도</button>
+          </div>
+        ) : !clothes.data ? (
+          <p role="status" className="py-20 text-center text-muted-foreground">옷장을 불러오고 있어요.</p>
+        ) : wardrobe ? (
+          <WardrobePage items={clothes.data} />
+        ) : (
+          <ComparisonHome items={clothes.data} openWardrobe={() => setWardrobe(true)} />
+        )}
+      </main>
+    </div>
+  )
+}
+
 export function App() {
+  const session = useSession()
+  if (session.current) return <Home {...session} provider={session.current.provider} />
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-6 md:px-12">
       <header className="flex items-center justify-between border-b border-border py-5 md:py-7">
-        <div className="flex items-center gap-2 text-2xl font-black tracking-tighter">
-          <img src="/hanger.svg" width="36" height="36" alt="" />
-          입던
-        </div>
+        <Brand />
         <ServerStatus />
       </header>
       <main className="grid flex-1 content-center items-center gap-7 py-6 text-center md:grid-cols-2 md:gap-4 md:py-10 md:text-left">
@@ -66,7 +127,9 @@ export function App() {
             내 옷과 새 상품의 실측을 비교해<br />평소 즐겨 입는 핏을 찾아보세요.
           </p>
           <div className="mx-auto mt-7 max-w-92 md:mx-0">
-            <Account />
+            {session.checking
+              ? <p role="status" className="text-muted-foreground">로그인 상태를 확인하고 있어요.</p>
+              : <LoginButtons message={session.message} />}
           </div>
         </div>
       </main>
