@@ -39,6 +39,12 @@ export function useSession() {
     setNotice('')
   }, [clearAccount, client])
 
+  async function refreshSession(message: string) {
+    clearAccount()
+    const refreshed = await session.refetch()
+    if (refreshed.isSuccess && refreshed.data) setNotice(message)
+  }
+
   async function signOut() {
     if (!session.data || loggingOut) return
     setLoggingOut(true)
@@ -46,9 +52,7 @@ export function useSession() {
     try {
       const result = await logout(session.data.csrfToken)
       if (result === 'refresh') {
-        clearAccount()
-        const refreshed = await session.refetch()
-        if (refreshed.isSuccess && refreshed.data) setNotice('로그인 상태를 다시 확인했어요. 로그아웃을 다시 눌러 주세요.')
+        await refreshSession('로그인 상태를 다시 확인했어요. 로그아웃을 다시 눌러 주세요.')
       } else {
         endSession()
       }
@@ -68,5 +72,5 @@ export function useSession() {
     if (!current) clearAccount()
   }, [clearAccount, current])
 
-  return { current, checking, message, notice, loggingOut, signOut, endSession }
+  return { current, checking, message, notice, loggingOut, signOut, endSession, refreshSession }
 }

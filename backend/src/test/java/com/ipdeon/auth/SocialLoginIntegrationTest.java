@@ -146,11 +146,16 @@ class SocialLoginIntegrationTest extends MySqlTest {
         String id = Long.toString(System.currentTimeMillis());
         kakaoInfo = "{\"id\":" + id + "}";
         String kakao = finish(start("kakao"));
-        long member = memberId(Provider.KAKAO, id);
-        jdbc.update("""
-                INSERT INTO clothes (member_id, name, category, created_at, updated_at)
-                VALUES (?, '회색 출근 니트', 'TOP', NOW(), NOW())
-                """, member);
+        var create = request("/api/v1/clothes", kakao)
+                .header("X-CSRF-TOKEN", csrf(get("/api/v1/me", kakao)))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"name":"회색 출근 니트","category":"TOP","brand":null,"sizeLabel":null,
+                         "productUrl":null,"measurements":{},"fitStatus":"UNRATED","dissatisfactionReason":null}
+                        """)).build();
+        var created = client.send(create, HttpResponse.BodyHandlers.ofString());
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(header(created, "Location")).isEqualTo("/api/v1/clothes/" + json.readTree(created.body()).get("id").asLong());
         var list = get("/api/v1/clothes", kakao);
         assertThat(list.statusCode()).isEqualTo(200);
         assertThat(list.body()).contains("회색 출근 니트");

@@ -1,0 +1,160 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { fits, reasons, type Category, type ClothingInput, type CreatedClothing, type FieldErrors, type Reason } from './clothes'
+import type { useCreateClothing } from './useClothes'
+import { MeasurementFields } from './MeasurementFields'
+
+type Props = {
+  registration: ReturnType<typeof useCreateClothing>
+  onCancel: () => void
+  onCreated: (item: CreatedClothing) => void
+  onExpired: () => void
+  onRefresh: () => Promise<void>
+}
+
+const section = 'rounded-2xl border border-border bg-white p-5 sm:p-7'
+const input = 'mt-2 block h-12 w-full rounded-xl border border-border bg-white px-3 text-base font-normal outline-primary aria-invalid:border-red-700'
+const choice = 'min-h-12 flex-1 cursor-pointer rounded-xl border border-border p-2 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-primary'
+
+export function ClothingForm({ registration, onCancel, onCreated, onExpired, onRefresh }: Props) {
+  const [category, setCategory] = useState<Category>()
+  const [cm, setCm] = useState<Record<string, string>>({})
+  const [fit, setFit] = useState<ClothingInput['fitStatus']>('UNRATED')
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [notice, setNotice] = useState('')
+  const submitting = useRef(false)
+
+  function chooseCategory(next: Category) {
+    if (next === category) return
+    if (category && !window.confirm('대분류를 바꾸면 총장과 밑단 단면을 포함한 모든 실측이 지워져요. 변경할까요?')) return
+    setCategory(next)
+    setCm({})
+    setErrors(current => Object.fromEntries(Object.entries(current)
+      .filter(([key]) => key !== 'category' && !key.startsWith('measurements.'))))
+  }
+
+  function fieldError(key: string) {
+    return errors[key] && <span className="mt-1 block text-sm text-red-800">{errors[key]}</span>
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting.current || registration.isPending) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const text = (key: string) => String(fields.get(key) ?? '').trim()
+    const name = text('name')
+    const invalid: FieldErrors = {}
+    if (!name) invalid.name = '옷 이름을 입력해 주세요.'
+    if (!category) invalid.category = '상의 또는 하의를 선택해 주세요.'
+    const measurements: Record<string, number> = {}
+    for (const [key, value] of Object.entries(cm)) {
+      const raw = value.trim()
+      if (!raw) continue
+      if (!/^(?:\d+(?:\.\d)?|\.\d)$/.test(raw) || Number(raw) < 0.1 || Number(raw) > 300) {
+        invalid[`measurements.${key}`] = '0.1~300cm 사이에서 소수점 첫째 자리까지 입력해 주세요.'
+      } else {
+        measurements[key] = Number(raw)
+      }
+    }
+    setErrors(invalid)
+    if (!category || Object.keys(invalid).length) {
+      setNotice('표시된 항목을 확인해 주세요.')
+      return
+    }
+    submitting.current = true
+    setNotice('')
+    try {
+      const result = await registration.mutateAsync({
+        name, category, measurements, fitStatus: fit,
+        brand: text('brand') || null, sizeLabel: text('sizeLabel') || null,
+        productUrl: text('productUrl') || null,
+        dissatisfactionReason: (text('dissatisfactionReason') || null) as Reason | null,
+      })
+      switch (result.status) {
+        case 'created': onCreated(result.item); break
+        case 'expired': onExpired(); break
+        case 'refresh': await onRefresh(); break
+        case 'invalid':
+          setErrors(result.errors)
+          setNotice(Object.values(result.errors)[0] ?? '등록할 정보를 확인해 주세요.')
+      }
+    } catch {
+      setNotice('저장 여부를 확인하지 못했어요. 다시 등록하기 전에 내 옷장을 확인해 주세요.')
+    } finally {
+      submitting.current = false
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mx-auto max-w-3xl">
+      <h1 className="text-3xl font-bold">내 옷 등록</h1>
+      <p className="mt-2 text-sm text-muted-foreground">옷 이름과 대분류만 입력해도 저장할 수 있어요.</p>
+      <fieldset disabled={registration.isPending} className="mt-6 grid min-w-0 gap-5">
+        <section className={section}>
+          <h2 className="text-lg font-bold">기본 정보</h2>
+          <label className="mt-5 block text-sm font-semibold">옷 이름 <span className="text-primary">(필수)</span>
+            <input name="name" required placeholder="예: 회색 출근 니트" className={input} aria-invalid={!!errors.name} />
+            {fieldError('name')}
+          </label>
+          <fieldset className="mt-5">
+            <legend className="text-sm font-semibold">대분류 <span className="text-primary">(필수)</span></legend>
+            <div className="mt-2 flex gap-3">
+              <button type="button" className={choice} aria-pressed={category === 'TOP'} onClick={() => chooseCategory('TOP')}>상의</button>
+              <button type="button" className={choice} aria-pressed={category === 'BOTTOM'} onClick={() => chooseCategory('BOTTOM')}>하의</button>
+            </div>
+            {fieldError('category')}
+          </fieldset>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-semibold">브랜드
+              <input name="brand" className={input} aria-invalid={!!errors.brand} />
+              {fieldError('brand')}
+            </label>
+            <label className="text-sm font-semibold">표기 사이즈
+              <input name="sizeLabel" placeholder="예: M, 30, Free" className={input} aria-invalid={!!errors.sizeLabel} />
+              {fieldError('sizeLabel')}
+            </label>
+          </div>
+        </section>
+        <section className={section}>
+          <h2 className="text-lg font-bold">부위별 실측</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {category ? '알고 있는 부위만 cm 단위로 입력해 주세요.' : '대분류를 고르면 실측 항목이 나타나요.'}
+          </p>
+          {category && <MeasurementFields category={category} values={cm} errors={errors}
+            onChange={(key, value) => setCm(previous => ({ ...previous, [key]: value }))} />}
+        </section>
+        <section className={section}>
+          <h2 className="text-lg font-bold">핏은 어떤가요?</h2>
+          <div className="mt-4 flex gap-2">
+            {(Object.keys(fits) as (keyof typeof fits)[]).map(key => (
+              <button key={key} type="button" className={choice} aria-pressed={fit === key} onClick={() => setFit(key)}>
+                {fits[key]}
+              </button>
+            ))}
+          </div>
+          {fieldError('fitStatus')}
+          {fit === 'DISLIKE' && (
+            <label className="mt-5 block text-sm font-semibold">불만족 사유
+              <select name="dissatisfactionReason" className={input}>
+                <option value="">선택 안 함</option>
+                {Object.entries(reasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              {fieldError('dissatisfactionReason')}
+            </label>
+          )}
+          <label className="mt-5 block text-sm font-semibold">구매 상품 URL
+            <input name="productUrl" type="url" placeholder="https://" className={input} aria-invalid={!!errors.productUrl} />
+            {fieldError('productUrl')}
+          </label>
+        </section>
+        {notice && <p role="alert" className="text-sm font-semibold text-red-800">{notice}</p>}
+        <div className="flex gap-3">
+          <button type="button" onClick={onCancel} className="min-h-12 flex-1 cursor-pointer rounded-xl border border-border bg-white font-semibold">취소</button>
+          <button type="submit" className="min-h-12 flex-2 cursor-pointer rounded-xl bg-primary font-bold text-white disabled:opacity-60">
+            {registration.isPending ? '등록 중…' : '등록하기'}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  )
+}

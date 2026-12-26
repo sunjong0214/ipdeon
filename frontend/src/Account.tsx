@@ -26,14 +26,15 @@ export function LoginButtons({ message }: { message?: string }) {
 type AccountProps = {
   provider: Session['provider']
   loggingOut: boolean
+  disabled: boolean
   signOut: () => void
 }
 
-export function Account({ provider, loggingOut, signOut }: AccountProps) {
+export function Account({ provider, loggingOut, signOut, disabled }: AccountProps) {
   return (
     <div className="flex items-center gap-3 text-sm">
       <span className="font-semibold">{provider === 'KAKAO' ? '카카오' : '구글'} 계정</span>
-      <button type="button" disabled={loggingOut} onClick={signOut}
+      <button type="button" disabled={loggingOut || disabled} onClick={signOut}
         className="cursor-pointer rounded-lg border border-border bg-white px-3 py-2 font-semibold text-primary hover:bg-muted disabled:opacity-60">
         {loggingOut ? '로그아웃 중…' : '로그아웃'}
       </button>

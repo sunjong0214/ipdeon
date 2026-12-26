@@ -9,6 +9,8 @@ import com.ipdeon.wardrobe.domain.Category;
 import com.ipdeon.wardrobe.domain.FitStatus;
 
 interface ClothingJpaRepository extends Repository<ClothingEntity, Long> {
+    ClothingEntity save(ClothingEntity clothing);
+
     List<Row> findByMemberIdAndDeletedAtIsNullOrderByUpdatedAtDescIdDesc(long memberId);
 
     List<Row> findByMemberIdAndDeletedAtIsNullAndCategoryOrderByUpdatedAtDescIdDesc(long memberId, Category category);

@@ -3,14 +3,19 @@ package com.ipdeon.common.web;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import tools.jackson.core.JacksonException;
 
+import com.ipdeon.wardrobe.domain.InvalidClothing;
 import com.ipdeon.wardrobe.presentation.ClothingController;
 
 @RestControllerAdvice(assignableTypes = ClothingController.class)
@@ -19,17 +24,38 @@ class ApiExceptionHandler {
 
     @ExceptionHandler(ClothingController.InvalidCategory.class)
     ProblemDetail invalidCategory() {
+        return invalidInput("category", "TOP 또는 BOTTOM 하나만 지정해 주세요.");
+    }
+
+    @ExceptionHandler(InvalidClothing.class)
+    ProblemDetail invalidClothing(InvalidClothing exception) {
+        return invalidInput(exception.field(), exception.getMessage());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail unreadable(HttpMessageNotReadableException exception) {
+        if (exception.getMostSpecificCause() instanceof InvalidClothing invalid) {
+            return invalidClothing(invalid);
+        }
+        String field = exception.getCause() instanceof JacksonException json
+                ? json.getPath().stream().map(JacksonException.Reference::getPropertyName)
+                        .filter(Objects::nonNull).collect(Collectors.joining("."))
+                : "";
+        return invalidInput(field, "입력 형식이나 값을 확인해 주세요.");
+    }
+
+    private static ProblemDetail invalidInput(String field, String message) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요.");
         problem.setType(URI.create("/problems/invalid-input"));
         problem.setTitle("입력값 오류");
         problem.setProperty("code", "INVALID_INPUT");
-        problem.setProperty("errors", List.of(Map.of("field", "category", "message", "TOP 또는 BOTTOM 하나만 지정해 주세요.")));
+        problem.setProperty("errors", field.isEmpty() ? List.of() : List.of(Map.of("field", field, "message", message)));
         return problem;
     }
 
     @ExceptionHandler(Exception.class)
     ProblemDetail internalError(Exception exception) {
-        log.error("옷장 목록 조회 실패 cause={}", exception.getClass().getName());
+        log.error("옷장 요청 처리 실패 cause={}", exception.getClass().getName());
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "처리할 수 없어요. 잠시 후 다시 시도해 주세요.");
         problem.setType(URI.create("/problems/internal-error"));
         problem.setTitle("서버 내부 오류");
