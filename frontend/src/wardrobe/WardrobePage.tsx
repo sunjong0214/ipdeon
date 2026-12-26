@@ -4,7 +4,7 @@ import { ClothingCard } from './ClothingCard'
 
 const filters = { ALL: '전체', TOP: '상의', BOTTOM: '하의' } as const
 
-export function WardrobePage({ items }: { items: Clothing[] }) {
+export function WardrobePage({ items, onCreate }: { items: Clothing[], onCreate: () => void }) {
   const [filter, setFilter] = useState<Category | 'ALL'>('ALL')
   const tops = items.filter(item => item.category === 'TOP').length
   const counts = { ALL: items.length, TOP: tops, BOTTOM: items.length - tops }
@@ -12,7 +12,12 @@ export function WardrobePage({ items }: { items: Clothing[] }) {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold tracking-tight">내 옷장</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">내 옷장</h1>
+        <button type="button" onClick={onCreate} className="cursor-pointer rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white">
+          <span aria-hidden="true">＋ </span>내 옷 등록하기
+        </button>
+      </div>
       {items.length > 0 && (
         <div role="group" aria-label="옷 종류" className="mt-6 flex flex-wrap gap-2">
           {(Object.keys(filters) as (keyof typeof filters)[]).map(key => (

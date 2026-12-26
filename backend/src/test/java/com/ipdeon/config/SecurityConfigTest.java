@@ -15,6 +15,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.ipdeon.wardrobe.application.ClothingCreateService;
 import com.ipdeon.wardrobe.application.ClothingQueryService;
 
 import static org.mockito.Mockito.when;
@@ -32,6 +33,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     ClothingQueryService clothes;
+
+    @MockitoBean
+    ClothingCreateService registration;
 
     @Test
     void wardrobeFailureDoesNotExposeInternalDetails() throws Exception {

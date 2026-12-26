@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Account, LoginButtons } from '@/Account'
 import { useSession } from '@/useSession'
-import { useClothes } from '@/wardrobe/useClothes'
+import { useClothes, useCreateClothing } from '@/wardrobe/useClothes'
+import type { CreatedClothing } from '@/wardrobe/clothes'
+import type { Session } from '@/auth'
+import { ClothingForm } from '@/wardrobe/ClothingForm'
+import { ClothingDetail } from '@/wardrobe/ClothingDetail'
 import { ComparisonHome } from '@/wardrobe/ComparisonHome'
 import { WardrobePage } from '@/wardrobe/WardrobePage'
 import { cn } from '@/lib/utils'
@@ -59,48 +63,73 @@ function Brand() {
   )
 }
 
-type SignedIn = Pick<ReturnType<typeof useSession>, 'endSession' | 'signOut' | 'loggingOut' | 'notice'> & {
-  provider: 'KAKAO' | 'GOOGLE'
-}
+type SignedIn = Pick<ReturnType<typeof useSession>, 'endSession' | 'signOut' | 'loggingOut' | 'notice' | 'refreshSession'> & Session
 
-function Home({ provider, endSession, signOut, loggingOut, notice }: SignedIn) {
+function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, refreshSession }: SignedIn) {
   const [wardrobe, setWardrobe] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [created, setCreated] = useState<CreatedClothing>()
   const clothes = useClothes(endSession)
+  const registration = useCreateClothing(csrfToken)
+
+  function openTab(showWardrobe: boolean) {
+    setCreated(undefined)
+    setWardrobe(showWardrobe)
+    window.scrollTo(0, 0)
+  }
+
+  function startCreate() {
+    if (loggingOut) return
+    setCreating(true)
+    window.scrollTo(0, 0)
+  }
+
+  function finishCreate(item?: CreatedClothing) {
+    setCreating(false)
+    if (wardrobe) setCreated(item)
+    registration.reset()
+    window.scrollTo(0, 0)
+  }
   const tab = 'flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-3 border-transparent px-2 py-4 font-semibold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary md:flex-none md:px-5 md:py-6'
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
       <header className="flex min-h-18 items-center justify-between gap-2 border-b border-border">
         <Brand />
-        <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0">
-          <button type="button" aria-pressed={!wardrobe} className={tab} onClick={() => setWardrobe(false)}>
+        {!creating && <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0">
+          <button type="button" aria-pressed={!wardrobe} className={tab} onClick={() => openTab(false)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
               <path d="m3 15 12-12 6 6-12 12-6-6Zm3-3 3 3m0-6 2 2m1-5 3 3" />
             </svg>
             사이즈 비교
           </button>
-          <button type="button" aria-pressed={wardrobe} className={tab} onClick={() => setWardrobe(true)}>
+          <button type="button" aria-pressed={wardrobe} className={tab} onClick={() => openTab(true)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
               <path d="M4 21V3h16v18H4Zm8-18v18M9 11v2m6-2v2" />
             </svg>
             내 옷장
           </button>
-        </nav>
-        <Account provider={provider} loggingOut={loggingOut} signOut={signOut} />
+        </nav>}
+        <Account provider={provider} loggingOut={loggingOut} signOut={signOut} disabled={registration.isPending} />
       </header>
       {notice && <p role="alert" className="mt-4 text-red-800">{notice}</p>}
       <main className="py-8 md:py-12">
-        {clothes.isError ? (
+        {creating ? (
+          <ClothingForm registration={registration} onCreated={finishCreate} onCancel={() => finishCreate()}
+            onExpired={endSession} onRefresh={() => refreshSession('로그인 상태를 다시 확인했어요. 옷은 등록되지 않았어요.')} />
+        ) : created && clothes.data !== null ? (
+          <ClothingDetail item={created} onBack={() => openTab(true)} />
+        ) : clothes.isError ? (
           <div role="alert" className="py-20 text-center">
             <p>옷장을 불러오지 못했어요.</p>
             <button type="button" onClick={() => void clothes.refetch()}
               className="mt-4 cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-white">다시 시도</button>
           </div>
-        ) : !clothes.data ? (
+        ) : !clothes.data || clothes.isFetching ? (
           <p role="status" className="py-20 text-center text-muted-foreground">옷장을 불러오고 있어요.</p>
         ) : wardrobe ? (
-          <WardrobePage items={clothes.data} />
+          <WardrobePage items={clothes.data} onCreate={startCreate} />
         ) : (
-          <ComparisonHome items={clothes.data} openWardrobe={() => setWardrobe(true)} />
+          <ComparisonHome items={clothes.data} openWardrobe={() => openTab(true)} onCreate={startCreate} />
         )}
       </main>
     </div>
@@ -109,7 +138,7 @@ function Home({ provider, endSession, signOut, loggingOut, notice }: SignedIn) {
 
 export function App() {
   const session = useSession()
-  if (session.current) return <Home {...session} provider={session.current.provider} />
+  if (session.current) return <Home {...session} {...session.current} />
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-6 md:px-12">
       <header className="flex items-center justify-between border-b border-border py-5 md:py-7">
