@@ -1,12 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { fits, reasons, type Category, type ClothingInput, type CreatedClothing, type FieldErrors, type Reason } from './clothes'
-import type { useCreateClothing } from './useClothes'
+import { fits, reasons, type Category, type ClothingInput, type ClothingDetails, type FieldErrors, type Reason } from './clothes'
+import type { useWriteClothing } from './useClothes'
+import { clothingChanges } from './clothingChanges'
 import { MeasurementFields } from './MeasurementFields'
 
 type Props = {
-  registration: ReturnType<typeof useCreateClothing>
+  original?: ClothingDetails
+  onMissing: () => void
+  write: ReturnType<typeof useWriteClothing>
   onCancel: () => void
-  onCreated: (item: CreatedClothing) => void
+  onSaved: (item: ClothingDetails) => void
   onExpired: () => void
   onRefresh: () => Promise<void>
 }
@@ -15,10 +18,16 @@ const section = 'rounded-2xl border border-border bg-white p-5 sm:p-7'
 const input = 'mt-2 block h-12 w-full rounded-xl border border-border bg-white px-3 text-base font-normal outline-primary aria-invalid:border-red-700'
 const choice = 'min-h-12 flex-1 cursor-pointer rounded-xl border border-border p-2 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-primary'
 
-export function ClothingForm({ registration, onCancel, onCreated, onExpired, onRefresh }: Props) {
-  const [category, setCategory] = useState<Category>()
-  const [cm, setCm] = useState<Record<string, string>>({})
-  const [fit, setFit] = useState<ClothingInput['fitStatus']>('UNRATED')
+export function ClothingForm({ original, onMissing, write, onCancel, onSaved, onExpired, onRefresh }: Props) {
+  const [category, setCategory] = useState<Category | undefined>(original?.category)
+  const [cm, setCm] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(original?.measurements ?? {}).map(([key, value]) => [key, String(value)])))
+  const [fit, setFit] = useState<ClothingInput['fitStatus']>(original?.fitStatus ?? 'UNRATED')
+  const [reason, setReason] = useState<Reason | null>(original?.dissatisfactionReason ?? null)
+  const [fields, setFields] = useState({
+    name: original?.name ?? '', brand: original?.brand ?? '',
+    sizeLabel: original?.sizeLabel ?? '', productUrl: original?.productUrl ?? '',
+  })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [notice, setNotice] = useState('')
   const submitting = useRef(false)
@@ -36,12 +45,15 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
     return errors[key] && <span className="mt-1 block text-sm text-red-800">{errors[key]}</span>
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (submitting.current || registration.isPending) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const text = (key: string) => String(fields.get(key) ?? '').trim()
+  function textField(key: keyof typeof fields) {
+    return {
+      name: key, value: fields[key],
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setFields({ ...fields, [key]: event.target.value }),
+    }
+  }
+
+  function draft() {
+    const text = (key: keyof typeof fields) => fields[key] === original?.[key] ? fields[key] : fields[key].trim()
     const name = text('name')
     const invalid: FieldErrors = {}
     if (!name) invalid.name = '옷 이름을 입력해 주세요.'
@@ -56,30 +68,42 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
         measurements[key] = Number(raw)
       }
     }
+    const input: ClothingInput | undefined = category && {
+      name, category, measurements, fitStatus: fit, dissatisfactionReason: reason,
+      brand: text('brand') || null, sizeLabel: text('sizeLabel') || null, productUrl: text('productUrl') || null,
+    }
+    return { input, invalid }
+  }
+
+  const { input: values, invalid } = draft()
+  const patch = original && values && clothingChanges(original, values)
+  const unchanged = patch && !Object.keys(patch).length && !Object.keys(invalid).length
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting.current || write.isPending || unchanged) return
     setErrors(invalid)
-    if (!category || Object.keys(invalid).length) {
+    if (!values || Object.keys(invalid).length) {
       setNotice('표시된 항목을 확인해 주세요.')
       return
     }
     submitting.current = true
     setNotice('')
     try {
-      const result = await registration.mutateAsync({
-        name, category, measurements, fitStatus: fit,
-        brand: text('brand') || null, sizeLabel: text('sizeLabel') || null,
-        productUrl: text('productUrl') || null,
-        dissatisfactionReason: (text('dissatisfactionReason') || null) as Reason | null,
-      })
+      const result = await write.mutateAsync(original && patch
+        ? { method: 'PATCH', id: original.id, input: patch }
+        : { method: 'POST', input: values })
       switch (result.status) {
-        case 'created': onCreated(result.item); break
+        case 'saved': onSaved(result.item); break
+        case 'missing': onMissing(); break
         case 'expired': onExpired(); break
         case 'refresh': await onRefresh(); break
         case 'invalid':
           setErrors(result.errors)
-          setNotice(Object.values(result.errors)[0] ?? '등록할 정보를 확인해 주세요.')
+          setNotice(Object.values(result.errors)[0] ?? '저장할 정보를 확인해 주세요.')
       }
     } catch {
-      setNotice('저장 여부를 확인하지 못했어요. 다시 등록하기 전에 내 옷장을 확인해 주세요.')
+      setNotice(original ? '수정 결과를 확인하지 못했어요. 입력한 내용은 유지돼요.' : '저장 여부를 확인하지 못했어요. 다시 등록하기 전에 내 옷장을 확인해 주세요.')
     } finally {
       submitting.current = false
     }
@@ -87,13 +111,13 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-bold">내 옷 등록</h1>
-      <p className="mt-2 text-sm text-muted-foreground">옷 이름과 대분류만 입력해도 저장할 수 있어요.</p>
-      <fieldset disabled={registration.isPending} className="mt-6 grid min-w-0 gap-5">
+      <h1 className="text-3xl font-bold">{original ? '내 옷 수정' : '내 옷 등록'}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{original ? '바꾼 항목만 저장돼요.' : '옷 이름과 대분류만 입력해도 저장할 수 있어요.'}</p>
+      <fieldset disabled={write.isPending} className="mt-6 grid min-w-0 gap-5">
         <section className={section}>
           <h2 className="text-lg font-bold">기본 정보</h2>
           <label className="mt-5 block text-sm font-semibold">옷 이름 <span className="text-primary">(필수)</span>
-            <input name="name" required placeholder="예: 회색 출근 니트" className={input} aria-invalid={!!errors.name} />
+            <input {...textField('name')} required placeholder="예: 회색 출근 니트" className={input} aria-invalid={!!errors.name} />
             {fieldError('name')}
           </label>
           <fieldset className="mt-5">
@@ -106,11 +130,11 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
           </fieldset>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-semibold">브랜드
-              <input name="brand" className={input} aria-invalid={!!errors.brand} />
+              <input {...textField('brand')} className={input} aria-invalid={!!errors.brand} />
               {fieldError('brand')}
             </label>
             <label className="text-sm font-semibold">표기 사이즈
-              <input name="sizeLabel" placeholder="예: M, 30, Free" className={input} aria-invalid={!!errors.sizeLabel} />
+              <input {...textField('sizeLabel')} placeholder="예: M, 30, Free" className={input} aria-invalid={!!errors.sizeLabel} />
               {fieldError('sizeLabel')}
             </label>
           </div>
@@ -127,7 +151,10 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
           <h2 className="text-lg font-bold">핏은 어떤가요?</h2>
           <div className="mt-4 flex gap-2">
             {(Object.keys(fits) as (keyof typeof fits)[]).map(key => (
-              <button key={key} type="button" className={choice} aria-pressed={fit === key} onClick={() => setFit(key)}>
+              <button key={key} type="button" className={choice} aria-pressed={fit === key} onClick={() => {
+                setFit(key)
+                if (key !== 'DISLIKE') setReason(null)
+              }}>
                 {fits[key]}
               </button>
             ))}
@@ -135,7 +162,8 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
           {fieldError('fitStatus')}
           {fit === 'DISLIKE' && (
             <label className="mt-5 block text-sm font-semibold">불만족 사유
-              <select name="dissatisfactionReason" className={input}>
+              <select name="dissatisfactionReason" value={reason ?? ''} className={input}
+                onChange={event => setReason((event.target.value || null) as Reason | null)}>
                 <option value="">선택 안 함</option>
                 {Object.entries(reasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
@@ -143,15 +171,15 @@ export function ClothingForm({ registration, onCancel, onCreated, onExpired, onR
             </label>
           )}
           <label className="mt-5 block text-sm font-semibold">구매 상품 URL
-            <input name="productUrl" type="url" placeholder="https://" className={input} aria-invalid={!!errors.productUrl} />
+            <input {...textField('productUrl')} type="url" placeholder="https://" className={input} aria-invalid={!!errors.productUrl} />
             {fieldError('productUrl')}
           </label>
         </section>
         {notice && <p role="alert" className="text-sm font-semibold text-red-800">{notice}</p>}
         <div className="flex gap-3">
           <button type="button" onClick={onCancel} className="min-h-12 flex-1 cursor-pointer rounded-xl border border-border bg-white font-semibold">취소</button>
-          <button type="submit" className="min-h-12 flex-2 cursor-pointer rounded-xl bg-primary font-bold text-white disabled:opacity-60">
-            {registration.isPending ? '등록 중…' : '등록하기'}
+          <button type="submit" disabled={unchanged} className="min-h-12 flex-2 cursor-pointer rounded-xl bg-primary font-bold text-white disabled:opacity-60">
+            {write.isPending ? '저장 중…' : original ? '수정 완료' : '등록하기'}
           </button>
         </div>
       </fieldset>

@@ -4,7 +4,9 @@ import { ClothingCard } from './ClothingCard'
 
 const filters = { ALL: '전체', TOP: '상의', BOTTOM: '하의' } as const
 
-export function WardrobePage({ items, onCreate }: { items: Clothing[], onCreate: () => void }) {
+type Props = { items: Clothing[], onCreate: () => void, onSelect: (id: number) => void }
+
+export function WardrobePage({ items, onCreate, onSelect }: Props) {
   const [filter, setFilter] = useState<Category | 'ALL'>('ALL')
   const tops = items.filter(item => item.category === 'TOP').length
   const counts = { ALL: items.length, TOP: tops, BOTTOM: items.length - tops }
@@ -30,7 +32,7 @@ export function WardrobePage({ items, onCreate }: { items: Clothing[], onCreate:
       )}
       {visible.length ? (
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map(item => <ClothingCard key={item.id} item={item} />)}
+          {visible.map(item => <ClothingCard key={item.id} item={item} onSelect={onSelect} />)}
         </ul>
       ) : (
         <p role="status" className="mt-6 rounded-2xl border border-border bg-white px-6 py-16 text-center text-muted-foreground">

@@ -1,7 +1,11 @@
-import { fits, reasons, type CreatedClothing } from './clothes'
+import { fits, reasons } from './clothes'
+import { DeleteClothingDialog, type DeleteProps } from './DeleteClothingDialog'
 import { parts } from './MeasurementFields'
 
-export function ClothingDetail({ item, onBack }: { item: CreatedClothing, onBack: () => void }) {
+type Props = DeleteProps & { message: string, onBack: () => void, onEdit: () => void }
+
+export function ClothingDetail({ message, onBack, onEdit, ...actions }: Props) {
+  const { item } = actions
   const reason = item.dissatisfactionReason
   const fields = [
     ['대분류', item.category === 'TOP' ? '상의' : '하의'],
@@ -12,7 +16,14 @@ export function ClothingDetail({ item, onBack }: { item: CreatedClothing, onBack
   ]
   return (
     <section className="mx-auto max-w-2xl rounded-2xl border border-border bg-white p-6 sm:p-9">
-      <p role="status" className="font-bold text-primary">내 옷장에 등록했어요.</p>
+      {message && <p role="status" className="mb-4 font-bold text-primary">{message}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={onBack} className="min-h-12 cursor-pointer font-semibold text-primary">← 내 옷장</button>
+        <div className="flex items-center">
+          <button type="button" onClick={onEdit} className="min-h-12 cursor-pointer rounded-xl border border-border px-4 font-semibold">수정</button>
+          <DeleteClothingDialog {...actions} />
+        </div>
+      </div>
       <h1 className="mt-2 text-3xl font-bold wrap-anywhere">{item.name}</h1>
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
         {fields.map(([label, value]) => value && (

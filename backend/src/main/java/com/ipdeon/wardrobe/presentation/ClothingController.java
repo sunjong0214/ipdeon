@@ -8,23 +8,34 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ipdeon.wardrobe.application.ClothingCreateService;
+import com.ipdeon.wardrobe.application.ClothingDeleteService;
 import com.ipdeon.wardrobe.application.ClothingQueryService;
+import com.ipdeon.wardrobe.application.ClothingUpdateService;
 import com.ipdeon.wardrobe.domain.Category;
+import com.ipdeon.wardrobe.domain.InvalidClothing;
 
 @RestController
 public class ClothingController {
     private final ClothingQueryService clothes;
     private final ClothingCreateService registration;
+    private final ClothingUpdateService updates;
+    private final ClothingDeleteService deletions;
 
-    ClothingController(ClothingQueryService clothes, ClothingCreateService registration) {
+    ClothingController(ClothingQueryService clothes, ClothingCreateService registration,
+                       ClothingUpdateService updates, ClothingDeleteService deletions) {
         this.clothes = clothes;
         this.registration = registration;
+        this.updates = updates;
+        this.deletions = deletions;
     }
 
     @PostMapping(value = "/api/v1/clothes", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -34,7 +45,33 @@ public class ClothingController {
         var clothing = request.toDomain();
         long id = registration.create(memberId, clothing);
         return ResponseEntity.created(URI.create("/api/v1/clothes/" + id)).cacheControl(CacheControl.noStore())
-                .body(ClothingResponse.created(id, clothing));
+                .body(ClothingResponse.from(id, clothing));
+    }
+
+    @GetMapping("/api/v1/clothes/{clothingId}")
+    ResponseEntity<ClothingResponse> detail(@AuthenticationPrincipal OAuth2User user, @PathVariable long clothingId) {
+        requireId(clothingId);
+        var item = clothes.detail(user.getAttribute("memberId"), clothingId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ClothingResponse.from(clothingId, item));
+    }
+
+    @PatchMapping(value = "/api/v1/clothes/{clothingId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ClothingResponse> update(@AuthenticationPrincipal OAuth2User user, @PathVariable long clothingId,
+                                            @RequestBody ClothingPatchRequest request) {
+        requireId(clothingId);
+        var item = updates.update(user.getAttribute("memberId"), clothingId, request.toDomain());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ClothingResponse.from(clothingId, item));
+    }
+
+    @DeleteMapping("/api/v1/clothes/{clothingId}")
+    ResponseEntity<Void> delete(@AuthenticationPrincipal OAuth2User user, @PathVariable long clothingId) {
+        requireId(clothingId);
+        deletions.delete(user.getAttribute("memberId"), clothingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    private static void requireId(long id) {
+        if (id < 1) throw new InvalidClothing("clothingId", "옷 ID는 양수여야 해요.");
     }
 
     @GetMapping("/api/v1/clothes")

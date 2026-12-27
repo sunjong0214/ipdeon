@@ -13,14 +13,32 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import tools.jackson.core.JacksonException;
 
+import com.ipdeon.wardrobe.domain.ClothingNotFound;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
 import com.ipdeon.wardrobe.presentation.ClothingController;
 
 @RestControllerAdvice(assignableTypes = ClothingController.class)
 class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(ClothingNotFound.class)
+    ProblemDetail notFound() {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "대상을 찾을 수 없어요.");
+        problem.setType(URI.create("/problems/not-found"));
+        problem.setTitle("대상 없음");
+        problem.setInstance(URI.create("/api/v1/clothes"));
+        problem.setProperty("code", "NOT_FOUND");
+        problem.setProperty("errors", List.of());
+        return problem;
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ProblemDetail invalidParameter(MethodArgumentTypeMismatchException exception) {
+        return invalidInput(exception.getName(), "입력 형식을 확인해 주세요.");
+    }
 
     @ExceptionHandler(ClothingController.InvalidCategory.class)
     ProblemDetail invalidCategory() {

@@ -2,10 +2,10 @@ import type { Clothing } from './clothes'
 
 const fitLabels = { UNRATED: '미평가', LIKE: '마음에 들어요', DISLIKE: '마음에 안 들어요' }
 
-export function ClothingCard({ item }: { item: Clothing }) {
+export function ClothingCard({ item, onSelect }: { item: Clothing, onSelect: (id: number) => void }) {
   const top = item.category === 'TOP'
   return (
-    <li className="flex items-center gap-4 rounded-2xl border border-border bg-white p-4">
+    <li className="relative flex items-center gap-4 rounded-2xl border border-border bg-white p-4 hover:border-primary focus-within:ring-2 focus-within:ring-primary">
       <div className={`grid size-20 shrink-0 place-items-center rounded-xl ${top ? 'bg-muted' : 'bg-[#e8edf5]'}`}>
         <svg aria-hidden="true" viewBox="0 0 64 64" className="size-14" strokeWidth="1.6" strokeLinejoin="round">
           {top ? (
@@ -25,7 +25,10 @@ export function ClothingCard({ item }: { item: Clothing }) {
         <p className="text-sm font-medium text-muted-foreground wrap-anywhere">
           {top ? '상의' : '하의'}{item.sizeLabel && ` · ${item.sizeLabel}`}
         </p>
-        <h2 className="my-1 text-lg font-bold leading-snug wrap-anywhere">{item.name}</h2>
+        <h2 className="my-1 text-lg font-bold leading-snug wrap-anywhere">
+          <button type="button" className="cursor-pointer text-left outline-none after:absolute after:inset-0"
+            onClick={() => onSelect(item.id)}>{item.name}</button>
+        </h2>
         <p className={item.fitStatus === 'LIKE' ? 'text-sm font-semibold text-primary' : 'text-sm text-muted-foreground'}>
           {fitLabels[item.fitStatus]}
         </p>
