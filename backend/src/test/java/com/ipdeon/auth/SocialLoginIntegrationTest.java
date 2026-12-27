@@ -171,6 +171,37 @@ class SocialLoginIntegrationTest extends MySqlTest {
         assertWardrobeUnauthorized(google);
     }
 
+    @Test
+    void clothingStaysDeletedAfterSigningInAgain() throws Exception {
+        String id = UUID.randomUUID().toString();
+        String cookie = google(id, "wardrobe@example.org");
+        String token = csrf(get("/api/v1/me", cookie));
+        var create = request("/api/v1/clothes", cookie).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"니트\",\"category\":\"TOP\"}")).build();
+        String path = header(client.send(create, HttpResponse.BodyHandlers.ofString()), "Location");
+        var patch = request(path, cookie).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"name\":\"겨울 니트\"}")).build();
+        assertThat(client.send(patch, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
+        assertThat(get(path, cookie).body()).contains("겨울 니트");
+        var delete = request(path, cookie).header("X-CSRF-TOKEN", token).DELETE().build();
+        assertThat(client.send(delete, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(204);
+        assertThat(logout(cookie, token).statusCode()).isEqualTo(204);
+        String next = google(id, "wardrobe@example.org");
+        assertThat(get(path, next).statusCode()).isEqualTo(404);
+        assertThat(json.readTree(get("/api/v1/clothes", next).body()).get("items").size()).isZero();
+        String nextToken = csrf(get("/api/v1/me", next));
+        age(memberId(Provider.GOOGLE, id), 7);
+        assertThat(get(path, next).statusCode()).isEqualTo(401);
+        for (String method : new String[]{"PATCH", "DELETE"}) {
+            var expired = request(path, next).header("X-CSRF-TOKEN", nextToken)
+                    .header("Content-Type", "application/json")
+                    .method(method, HttpRequest.BodyPublishers.ofString("{}")).build();
+            assertThat(client.send(expired, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+        }
+    }
+
     private void assertWardrobeUnauthorized(String cookie) throws Exception {
         var result = get("/api/v1/clothes", cookie);
         assertThat(result.statusCode()).isEqualTo(401);

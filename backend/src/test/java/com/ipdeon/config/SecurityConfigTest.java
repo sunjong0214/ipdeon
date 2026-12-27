@@ -16,7 +16,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.ipdeon.wardrobe.application.ClothingCreateService;
+import com.ipdeon.wardrobe.application.ClothingDeleteService;
 import com.ipdeon.wardrobe.application.ClothingQueryService;
+import com.ipdeon.wardrobe.application.ClothingUpdateService;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -36,6 +38,12 @@ class SecurityConfigTest {
 
     @MockitoBean
     ClothingCreateService registration;
+
+    @MockitoBean
+    ClothingUpdateService updates;
+
+    @MockitoBean
+    ClothingDeleteService deletions;
 
     @Test
     void wardrobeFailureDoesNotExposeInternalDetails() throws Exception {

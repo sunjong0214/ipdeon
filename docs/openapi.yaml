@@ -716,7 +716,7 @@ components:
       dependentSchemas:
         category: {$ref: '#/components/schemas/CategoryMeasurements'}
         fitStatus: {$ref: '#/components/schemas/FitReasonRule'}
-      description: '생략은 유지. 평가를 LIKE 또는 UNRATED로 변경하면 기존 사유를 함께 지운다.'
+      description: '생략은 유지. 빈 객체는 수정 시각을 유지하고 현재 상세를 반환한다. 평가를 LIKE 또는 UNRATED로 변경하면 기존 사유를 함께 지운다.'
       additionalProperties: false
       properties:
         name: {type: string, minLength: 1, maxLength: 100, pattern: '\S'}

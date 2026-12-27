@@ -11,7 +11,7 @@ import com.ipdeon.wardrobe.domain.FitStatus;
 record ClothingResponse(long id, String name, Category category, String brand, String sizeLabel, String productUrl,
                         Map<String, BigDecimal> measurements, FitStatus fitStatus,
                         DissatisfactionReason dissatisfactionReason, String imageUrl) {
-    static ClothingResponse created(long id, Clothing clothing) {
+    static ClothingResponse from(long id, Clothing clothing) {
         return new ClothingResponse(id, clothing.name(), clothing.category(), clothing.brand(), clothing.sizeLabel(),
                 clothing.productUrl(), clothing.measurements().values(), clothing.fitStatus(),
                 clothing.dissatisfactionReason(), null);
