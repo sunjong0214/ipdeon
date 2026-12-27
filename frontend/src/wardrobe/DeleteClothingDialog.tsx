@@ -44,7 +44,9 @@ export function DeleteClothingDialog({ item, write, onDeleted, onExpired, onMiss
         className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-6 text-foreground backdrop:bg-black/40"
         onCancel={event => { if (deleting.current) event.preventDefault() }}>
         <h2 id="delete-title" className="text-xl font-bold wrap-anywhere">‘{item.name}’ 삭제할까요?</h2>
-        <p id="delete-description" className="mt-3 text-muted-foreground">삭제한 옷은 복구할 수 없어요.</p>
+        <p id="delete-description" className="mt-3 text-muted-foreground">
+          {item.imageUrl ? '사진도 함께 삭제돼요. 삭제한 옷과 사진은 복구할 수 없어요.' : '삭제한 옷은 복구할 수 없어요.'}
+        </p>
         {notice && <p role="alert" className="mt-3 text-sm text-red-800">{notice}</p>}
         <div className="mt-6 flex gap-3">
           <button type="button" disabled={write.isPending} onClick={() => dialog.current?.close()}

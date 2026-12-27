@@ -1,4 +1,13 @@
+ipdeon:
+  images:
+    directory: ${IPDEON_IMAGE_DIR:${user.home}/.ipdeon/images}
+
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5242880B
+      max-request-size: 11MB
+      resolve-lazily: false
   application:
     name: ipdeon
   datasource:
@@ -15,6 +24,8 @@ spring:
       initialize-schema: always
 
 server:
+  tomcat:
+    max-swallow-size: 11MB
   servlet:
     session:
       cookie:

@@ -54,8 +54,9 @@ class ClothingEntity extends BaseTimeEntity implements LockedClothing {
     protected ClothingEntity() {
     }
 
-    ClothingEntity(long memberId, Clothing clothing) {
+    ClothingEntity(long memberId, Clothing clothing, String imageKey) {
         this.memberId = memberId;
+        this.imageKey = imageKey;
         apply(clothing);
     }
 
@@ -78,7 +79,18 @@ class ClothingEntity extends BaseTimeEntity implements LockedClothing {
     }
 
     @Override
+    public String imageKey() {
+        return imageKey;
+    }
+
+    @Override
+    public void changeImage(String key) {
+        this.imageKey = key;
+    }
+
+    @Override
     public void delete() {
+        imageKey = null;
         deletedAt = LocalDateTime.now();
     }
 

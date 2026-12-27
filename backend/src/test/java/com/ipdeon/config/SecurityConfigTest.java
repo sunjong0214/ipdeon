@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.ipdeon.wardrobe.application.ClothingCreateService;
 import com.ipdeon.wardrobe.application.ClothingDeleteService;
+import com.ipdeon.wardrobe.application.ClothingImageQueryService;
 import com.ipdeon.wardrobe.application.ClothingQueryService;
 import com.ipdeon.wardrobe.application.ClothingUpdateService;
 
@@ -35,6 +36,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     ClothingQueryService clothes;
+
+    @MockitoBean
+    ClothingImageQueryService images;
 
     @MockitoBean
     ClothingCreateService registration;

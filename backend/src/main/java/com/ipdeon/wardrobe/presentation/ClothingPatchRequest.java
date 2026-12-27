@@ -6,6 +6,10 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import org.openapitools.jackson.nullable.JsonNullable;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 import com.ipdeon.wardrobe.domain.Category;
@@ -17,6 +21,19 @@ import com.ipdeon.wardrobe.domain.InvalidClothing;
 import com.ipdeon.wardrobe.presentation.ClothingJson.Text;
 
 class ClothingPatchRequest {
+    @JsonSetter(nulls = Nulls.FAIL)
+    @JsonDeserialize(using = StrictBoolean.class)
+    public boolean removeImage;
+
+    static class StrictBoolean extends ValueDeserializer<Boolean> {
+        @Override
+        public Boolean deserialize(JsonParser parser, DeserializationContext context) {
+            if (parser.hasToken(JsonToken.VALUE_TRUE)) return true;
+            if (parser.hasToken(JsonToken.VALUE_FALSE)) return false;
+            return context.reportInputMismatch(Boolean.class, "Expected boolean");
+        }
+    }
+
     @JsonDeserialize(contentUsing = Text.class)
     public JsonNullable<String> name = JsonNullable.undefined();
     @JsonDeserialize(contentUsing = Text.class)

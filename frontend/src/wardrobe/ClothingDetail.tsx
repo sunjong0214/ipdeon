@@ -1,4 +1,5 @@
 import { fits, reasons } from './clothes'
+import { ClothingPhoto } from './ClothingPhoto'
 import { DeleteClothingDialog, type DeleteProps } from './DeleteClothingDialog'
 import { parts } from './MeasurementFields'
 
@@ -25,6 +26,8 @@ export function ClothingDetail({ message, onBack, onEdit, ...actions }: Props) {
         </div>
       </div>
       <h1 className="mt-2 text-3xl font-bold wrap-anywhere">{item.name}</h1>
+      <ClothingPhoto url={item.imageUrl} category={item.category}
+        className={item.imageUrl ? 'mt-5 h-60 w-full rounded-xl bg-background sm:h-80' : 'mt-5 size-20 rounded-xl'} />
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
         {fields.map(([label, value]) => value && (
           <div key={label} className="contents">

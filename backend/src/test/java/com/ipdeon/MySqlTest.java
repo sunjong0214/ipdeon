@@ -13,6 +13,8 @@ public abstract class MySqlTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
+        // 테스트 DB의 작업이 개발용 사진 디렉터리를 처리하지 않도록 분리한다.
+        registry.add("ipdeon.images.scheduling", () -> false);
         if (TEST_DB == null) {
             registry.add("spring.datasource.url", () -> "jdbc:tc:mysql:8.4:///ipdeon_test");
             registry.add("spring.datasource.driver-class-name", () -> "org.testcontainers.jdbc.ContainerDatabaseDriver");

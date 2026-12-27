@@ -53,23 +53,37 @@ export async function readClothing(id: number, signal: AbortSignal) {
 }
 
 export type ClothingCommand =
-  | { method: 'POST', input: ClothingInput }
-  | { method: 'PATCH', id: number, input: ClothingPatch }
+  | { method: 'POST', input: ClothingInput, image?: File }
+  | { method: 'PATCH', id: number, input: ClothingPatch, image?: File }
   | { method: 'DELETE', id: number }
 
 export async function writeClothing(command: ClothingCommand, csrfToken: string) {
   const { method } = command
   const path = method === 'POST' ? '/api/v1/clothes' : `/api/v1/clothes/${command.id}`
   const headers = new Headers({ 'X-CSRF-TOKEN': csrfToken })
-  if (method !== 'DELETE') headers.set('Content-Type', 'application/json')
+  let body: FormData | string | undefined
+  if (method !== 'DELETE') {
+    const data = JSON.stringify(command.input)
+    if (command.image) {
+      body = new FormData()
+      body.set('data', new Blob([data], { type: 'application/json' }))
+      body.set('image', command.image)
+    } else {
+      headers.set('Content-Type', 'application/json')
+      body = data
+    }
+  }
   const response = await fetch(path, {
-    method, headers,
-    body: method === 'DELETE' ? undefined : JSON.stringify(command.input),
-    signal: AbortSignal.timeout(5000),
+    method, headers, body,
+    signal: AbortSignal.timeout(body instanceof FormData ? 30000 : 5000),
   })
   if (response.status === 401) return { status: 'expired' } as const
   if (response.status === 403) return { status: 'refresh' } as const
   if (response.status === 404 && method !== 'POST') return { status: 'missing' } as const
+  if (response.status === 413 || response.status === 415) {
+    const image = response.status === 413 ? '5MB 이하의 사진을 선택해 주세요.' : '올바른 JPEG, PNG, WebP 사진을 선택해 주세요.'
+    return { status: 'invalid', errors: { image } } as const
+  }
   if (response.status === 400) {
     const problem = await response.json()
     const errors: FieldErrors = Object.fromEntries(
