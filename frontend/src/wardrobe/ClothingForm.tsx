@@ -3,6 +3,7 @@ import { fits, reasons, type Category, type ClothingInput, type ClothingDetails,
 import type { useWriteClothing } from './useClothes'
 import { clothingChanges } from './clothingChanges'
 import { MeasurementFields } from './MeasurementFields'
+import { ClothingPhotoField, type PhotoChoice } from './ClothingPhoto'
 
 type Props = {
   original?: ClothingDetails
@@ -19,6 +20,7 @@ const input = 'mt-2 block h-12 w-full rounded-xl border border-border bg-white p
 const choice = 'min-h-12 flex-1 cursor-pointer rounded-xl border border-border p-2 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-primary'
 
 export function ClothingForm({ original, onMissing, write, onCancel, onSaved, onExpired, onRefresh }: Props) {
+  const [photo, setPhoto] = useState<PhotoChoice>('keep')
   const [category, setCategory] = useState<Category | undefined>(original?.category)
   const [cm, setCm] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(original?.measurements ?? {}).map(([key, value]) => [key, String(value)])))
@@ -76,8 +78,9 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
   }
 
   const { input: values, invalid } = draft()
-  const patch = original && values && clothingChanges(original, values)
-  const unchanged = patch && !Object.keys(patch).length && !Object.keys(invalid).length
+  const patch = original && values && clothingChanges(original, values, photo === 'remove')
+  const image = photo instanceof File ? photo : undefined
+  const unchanged = patch && !image && !Object.keys(patch).length && !Object.keys(invalid).length
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -91,8 +94,8 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
     setNotice('')
     try {
       const result = await write.mutateAsync(original && patch
-        ? { method: 'PATCH', id: original.id, input: patch }
-        : { method: 'POST', input: values })
+        ? { method: 'PATCH', id: original.id, input: patch, image }
+        : { method: 'POST', input: values, image })
       switch (result.status) {
         case 'saved': onSaved(result.item); break
         case 'missing': onMissing(); break
@@ -100,7 +103,8 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
         case 'refresh': await onRefresh(); break
         case 'invalid':
           setErrors(result.errors)
-          setNotice(Object.values(result.errors)[0] ?? '저장할 정보를 확인해 주세요.')
+          if (result.errors.image) setPhoto('keep')
+          setNotice(result.errors.image ? '' : Object.values(result.errors)[0] ?? '저장할 정보를 확인해 주세요.')
       }
     } catch {
       setNotice(original ? '수정 결과를 확인하지 못했어요. 입력한 내용은 유지돼요.' : '저장 여부를 확인하지 못했어요. 다시 등록하기 전에 내 옷장을 확인해 주세요.')
@@ -139,6 +143,11 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
             </label>
           </div>
         </section>
+        <ClothingPhotoField current={original?.imageUrl ?? null} choice={photo} category={category}
+          error={errors.image} onChange={value => {
+            setPhoto(value)
+            setErrors(current => ({ ...current, image: '' }))
+          }} />
         <section className={section}>
           <h2 className="text-lg font-bold">부위별 실측</h2>
           <p className="mt-1 text-sm text-muted-foreground">

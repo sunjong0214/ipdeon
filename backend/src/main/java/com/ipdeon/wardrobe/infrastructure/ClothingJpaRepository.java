@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import com.ipdeon.wardrobe.domain.Category;
@@ -14,6 +15,9 @@ interface ClothingJpaRepository extends Repository<ClothingEntity, Long> {
     ClothingEntity save(ClothingEntity clothing);
 
     Optional<ClothingEntity> findByMemberIdAndIdAndDeletedAtIsNull(long memberId, long id);
+
+    @Query("select c.imageKey from ClothingEntity c where c.memberId = ?1 and c.id = ?2 and c.deletedAt is null")
+    Optional<String> findImageKey(long memberId, long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ClothingEntity> findLockedByMemberIdAndIdAndDeletedAtIsNull(long memberId, long id);

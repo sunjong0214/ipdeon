@@ -1,11 +1,13 @@
 import type { ClothingInput } from './clothes'
 
 export type ClothingPatch = Partial<Omit<ClothingInput, 'measurements'>> & {
+  removeImage?: boolean
   measurements?: Record<string, number | null>
 }
 
-export function clothingChanges(original: ClothingInput, next: ClothingInput): ClothingPatch {
+export function clothingChanges(original: ClothingInput, next: ClothingInput, removeImage = false): ClothingPatch {
   const patch: ClothingPatch = {}
+  if (removeImage) patch.removeImage = true
   if (original.name !== next.name) patch.name = next.name
   if (original.brand !== next.brand) patch.brand = next.brand
   if (original.sizeLabel !== next.sizeLabel) patch.sizeLabel = next.sizeLabel

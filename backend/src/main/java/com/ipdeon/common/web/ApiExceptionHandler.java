@@ -62,7 +62,7 @@ class ApiExceptionHandler {
         return invalidInput(field, "입력 형식이나 값을 확인해 주세요.");
     }
 
-    private static ProblemDetail invalidInput(String field, String message) {
+    static ProblemDetail invalidInput(String field, String message) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요.");
         problem.setType(URI.create("/problems/invalid-input"));
         problem.setTitle("입력값 오류");

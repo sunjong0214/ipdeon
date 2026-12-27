@@ -1,5 +1,7 @@
 package com.ipdeon.auth;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -8,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,6 +23,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+
+import javax.imageio.ImageIO;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -35,6 +40,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +70,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("oauth")
 @EnabledIf("databaseAvailable")
 class SocialLoginIntegrationTest extends MySqlTest {
+    @TempDir static Path imageDirectory;
     private static HttpServer provider;
     private static RSAKey signingKey;
     private static volatile String kakaoInfo;
@@ -77,6 +84,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        registry.add("ipdeon.images.directory", () -> imageDirectory.toString());
         String prefix = "spring.security.oauth2.client.provider.";
         registry.add(prefix + "kakao.token-uri", () -> endpoint("/token"));
         registry.add(prefix + "kakao.user-info-uri", () -> endpoint("/user"));
@@ -200,6 +208,55 @@ class SocialLoginIntegrationTest extends MySqlTest {
                     .method(method, HttpRequest.BodyPublishers.ofString("{}")).build();
             assertThat(client.send(expired, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
         }
+    }
+
+    @Test
+    void realMultipartLimitsAndAuthenticatedPhotoLifecycle() throws Exception {
+        String cookie = google(UUID.randomUUID().toString(), "photo@example.org");
+        String token = csrf(get("/api/v1/me", cookie));
+        String list = "/api/v1/clothes";
+        String data = "{\"name\":\"니트\",\"category\":\"TOP\"}";
+        var encoded = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB), "jpg", encoded);
+        byte[] photo = Arrays.copyOf(encoded.toByteArray(), 5 * 1024 * 1024);
+        byte[] oversized = Arrays.copyOf(photo, photo.length + 1);
+        var created = upload("POST", list, cookie, token, data, photo);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        String path = header(created, "Location");
+        String url = path + "/image";
+        assertThat(json.readTree(created.body()).get("imageUrl").asString()).isEqualTo(url);
+        assertThat(get(list, cookie).body()).contains(url);
+        var downloaded = client.send(request(url, cookie).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(downloaded.statusCode()).isEqualTo(200);
+        assertThat(downloaded.body()).isEqualTo(photo);
+        for (String target : List.of(list, path)) {
+            String method = target.equals(list) ? "POST" : "PATCH";
+            var tooLarge = upload(method, target, cookie, token, data, oversized);
+            assertThat(tooLarge.statusCode()).as(tooLarge.body()).isEqualTo(413);
+            assertThat(header(tooLarge, "Content-Type")).startsWith("application/problem+json");
+            assertThat(json.readTree(tooLarge.body()).get("code").asString()).isEqualTo("IMAGE_TOO_LARGE");
+            assertThat(upload(method, target, cookie, "invalid", data, encoded.toByteArray()).statusCode()).isEqualTo(403);
+        }
+        assertThat(upload("PATCH", path, cookie, token, "{}", encoded.toByteArray()).statusCode()).isEqualTo(200);
+        assertThat(client.send(request(url, cookie).GET().build(), HttpResponse.BodyHandlers.ofByteArray()).body())
+                .isEqualTo(encoded.toByteArray());
+        assertThat(logout(cookie, token).statusCode()).isEqualTo(204);
+        assertThat(get(url, cookie).statusCode()).isEqualTo(401);
+        assertThat(upload("PATCH", path, cookie, token, "{}", encoded.toByteArray()).statusCode()).isEqualTo(401);
+    }
+
+    private HttpResponse<String> upload(String method, String path, String cookie, String token,
+                                        String data, byte[] photo) throws Exception {
+        var body = HttpRequest.BodyPublishers.concat(
+                HttpRequest.BodyPublishers.ofString("--testBoundary\r\nContent-Disposition: form-data; name=\"data\"\r\n"
+                        + "Content-Type: application/json\r\n\r\n" + data + "\r\n--testBoundary\r\n"
+                        + "Content-Disposition: form-data; name=\"image\"; filename=\"photo.jpg\"\r\n"
+                        + "Content-Type: image/jpeg\r\n\r\n"),
+                HttpRequest.BodyPublishers.ofByteArray(photo),
+                HttpRequest.BodyPublishers.ofString("\r\n--testBoundary--\r\n"));
+        var request = request(path, cookie).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "multipart/form-data; boundary=testBoundary").method(method, body).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private void assertWardrobeUnauthorized(String cookie) throws Exception {

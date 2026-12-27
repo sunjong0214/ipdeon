@@ -15,8 +15,8 @@ class ClothingRepositoryAdapter implements ClothingRepository {
     }
 
     @Override
-    public long save(long memberId, Clothing clothing) {
-        return clothes.save(new ClothingEntity(memberId, clothing)).id();
+    public long save(long memberId, Clothing clothing, String imageKey) {
+        return clothes.save(new ClothingEntity(memberId, clothing, imageKey)).id();
     }
 
     @Override

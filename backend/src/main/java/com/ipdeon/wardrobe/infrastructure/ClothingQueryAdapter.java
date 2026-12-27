@@ -4,10 +4,10 @@ import java.util.List;
 
 import org.springframework.stereotype.Repository;
 
+import com.ipdeon.wardrobe.application.ClothingDetail;
 import com.ipdeon.wardrobe.application.ClothingQueryRepository;
 import com.ipdeon.wardrobe.application.ClothingSummary;
 import com.ipdeon.wardrobe.domain.Category;
-import com.ipdeon.wardrobe.domain.Clothing;
 import com.ipdeon.wardrobe.domain.ClothingNotFound;
 
 @Repository
@@ -27,14 +27,20 @@ class ClothingQueryAdapter implements ClothingQueryRepository {
     }
 
     @Override
-    public Clothing detail(long memberId, long id) {
+    public ClothingDetail detail(long memberId, long id) {
         return clothes.findByMemberIdAndIdAndDeletedAtIsNull(memberId, id)
-                .map(ClothingEntity::toDomain).orElseThrow(ClothingNotFound::new);
+                .map(row -> new ClothingDetail(row.toDomain(), row.imageKey() != null))
+                .orElseThrow(ClothingNotFound::new);
+    }
+
+    @Override
+    public String imageKey(long memberId, long id) {
+        return clothes.findImageKey(memberId, id).orElseThrow(ClothingNotFound::new);
     }
 
     private static ClothingSummary summary(ClothingJpaRepository.Row row) {
         var measurements = MeasurementMapper.toDomain(row.category(), row.measurements()).values();
-        String imageUrl = row.imageKey() == null ? null : "/api/v1/clothes/" + row.id() + "/image";
+        String imageUrl = ClothingDetail.imageUrl(row.id(), row.imageKey() != null);
         return new ClothingSummary(row.id(), row.name(), row.category(), row.sizeLabel(), row.fitStatus(),
                 imageUrl, measurements);
     }

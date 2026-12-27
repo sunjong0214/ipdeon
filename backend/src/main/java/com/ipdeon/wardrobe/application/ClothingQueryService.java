@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ipdeon.wardrobe.domain.Category;
-import com.ipdeon.wardrobe.domain.Clothing;
 
 @Service
 public class ClothingQueryService {
@@ -22,7 +21,7 @@ public class ClothingQueryService {
     }
 
     @Transactional(readOnly = true)
-    public Clothing detail(long memberId, long id) {
+    public ClothingDetail detail(long memberId, long id) {
         return clothes.detail(memberId, id);
     }
 }
