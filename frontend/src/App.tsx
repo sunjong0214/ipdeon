@@ -8,6 +8,7 @@ import type { Session } from '@/auth'
 import { ClothingForm } from '@/wardrobe/ClothingForm'
 import { ClothingDetail } from '@/wardrobe/ClothingDetail'
 import { ComparisonHome } from '@/wardrobe/ComparisonHome'
+import type { Draft } from '@/wardrobe/comparison'
 import { WardrobePage } from '@/wardrobe/WardrobePage'
 import { cn } from '@/lib/utils'
 import shirt from '@/assets/shirt.svg'
@@ -67,6 +68,7 @@ type SignedIn = Pick<ReturnType<typeof useSession>, 'endSession' | 'signOut' | '
 
 function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, refreshSession }: SignedIn) {
   const [wardrobe, setWardrobe] = useState(false)
+  const [draft, setDraft] = useState<Draft>({ category: 'TOP', rows: [{ sizeLabel: '', values: {} }] })
   const [selectedId, setSelectedId] = useState<number>()
   const [form, setForm] = useState<'create' | 'edit'>()
   const [message, setMessage] = useState('')
@@ -161,7 +163,9 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, re
           <WardrobePage items={clothes.data} onCreate={() => startForm('create')}
             onSelect={id => { setMessage(''); setSelectedId(id); window.scrollTo(0, 0) }} />
         ) : (
-          <ComparisonHome items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')} />
+          <ComparisonHome items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')}
+            draft={draft} setDraft={setDraft} csrfToken={csrfToken} onExpired={endSession}
+            onRefresh={() => refreshSession('로그인 상태를 다시 확인했어요. 다시 비교해 주세요.')} />
         )}
       </main>
     </div>

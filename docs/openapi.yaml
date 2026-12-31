@@ -250,7 +250,7 @@ paths:
       operationId: compareSizes
       summary: '새 상품과 저장 상품의 자동 비교 또는 기준 옷 추천'
       description: >-
-        직접 입력한 category와 sizes 또는 savedProductId 중 하나를 사용한다. 두 방식을 섞으면 400을 반환한다.
+        현재 구현은 직접 입력한 category와 sizes를 지원하며 savedProductId 요청은 후속 설계다. 두 방식을 섞으면 400을 반환한다.
         두 방식 모두 referenceClothingId를 생략하면 자동 비교하고 지정하면 해당 옷을 기준으로 추천한다.
         지정한 savedProductId와 referenceClothingId 중 하나라도 본인의 활성 항목에서 찾을 수 없으면 404를 반환한다.
         상품이나 결과를 저장하지 않는다. 공통 실측이 없는 쌍은 계산하지 않는다. 비교 가능한 다른 사이즈는 정상 반환한다.
@@ -273,6 +273,8 @@ paths:
         '200':
           description: >-
             자동 비교는 AUTO, 기준 옷 추천은 REFERENCE로 응답한다.
+            일반·포함·겹침, 경계 접촉, 범위 밖 순으로 그룹을 나누고 각 그룹에서 반올림 전 평균 차이를 비교한다.
+            한쪽만 범위이면 허리는 점수에서 제외하고 양쪽 모두 범위이면 끝값의 절대 차이 평균을 한 부위로 계산한다.
             각 matches 항목의 clothing에 옷장 목록과 같은 요약 정보를 담아 옷 상세 조회 없이 결과를 표시할 수 있다.
             일부 또는 모든 사이즈를 비교할 수 없어도 200으로 각 행의 상태를 반환한다.
             비교할 수 없는 행은 원래 위치를 유지하고 추천에서 제외한다.
@@ -542,7 +544,7 @@ components:
       propertyNames: {enum: [lengthCm, hemWidthCm, shoulderWidthCm, chestWidthCm, sleeveLengthCm, armholeCm]}
     BottomMeasurementKeys:
       type: object
-      propertyNames: {enum: [lengthCm, hemWidthCm, waistWidthCm, hipWidthCm, thighWidthCm, riseCm]}
+      propertyNames: {enum: [lengthCm, hemWidthCm, waistWidthCm, waistMinCm, waistMaxCm, hipWidthCm, thighWidthCm, riseCm]}
     CategoryMeasurements:
       type: object
       description: '대분류가 명시된 경우 옷 한 벌 또는 상품의 모든 사이즈에 같은 부위 규칙을 적용한다. PATCH에서 대분류를 생략하면 저장된 값으로 서버가 검사한다.'
@@ -579,7 +581,11 @@ components:
         properties: {dissatisfactionReason: {type: 'null'}}
     Measurements:
       type: object
-      description: 'cm 단위. 해당 대분류에서 입력한 키만 포함하고 미입력은 생략한다. 모두 비었으면 {}.'
+      description: 'cm 단위. 미입력은 생략한다. 하의 허리는 일반 단면 또는 밴딩 최소·최대(최소 ≤ 최대)로 입력한다.'
+      dependentRequired:
+        waistMinCm: [waistMaxCm]
+        waistMaxCm: [waistMinCm]
+      not: {required: [waistWidthCm, waistMinCm]}
       additionalProperties: false
       properties:
         lengthCm: {$ref: '#/components/schemas/Measurement'}
@@ -589,12 +595,14 @@ components:
         armholeCm: {$ref: '#/components/schemas/Measurement'}
         hemWidthCm: {$ref: '#/components/schemas/Measurement'}
         waistWidthCm: {$ref: '#/components/schemas/Measurement'}
+        waistMinCm: {$ref: '#/components/schemas/Measurement'}
+        waistMaxCm: {$ref: '#/components/schemas/Measurement'}
         hipWidthCm: {$ref: '#/components/schemas/Measurement'}
         thighWidthCm: {$ref: '#/components/schemas/Measurement'}
         riseCm: {$ref: '#/components/schemas/Measurement'}
     MeasurementPatch:
       type: object
-      description: '수정할 부위만 보낸다. null은 해당 부위만 삭제한다. 대분류가 바뀌면 모든 기존 실측을 먼저 지운다.'
+      description: '생략은 유지하고 null은 삭제한다. 허리 유형을 바꿀 때는 기존 키를 null로 지우고 새 키를 함께 보낸다. 대분류가 바뀌면 모든 기존 실측을 먼저 지운다.'
       additionalProperties: false
       properties:
         lengthCm:
@@ -622,6 +630,14 @@ components:
             - {$ref: '#/components/schemas/Measurement'}
             - {type: 'null'}
         waistWidthCm:
+          anyOf:
+            - {$ref: '#/components/schemas/Measurement'}
+            - {type: 'null'}
+        waistMinCm:
+          anyOf:
+            - {$ref: '#/components/schemas/Measurement'}
+            - {type: 'null'}
+        waistMaxCm:
           anyOf:
             - {$ref: '#/components/schemas/Measurement'}
             - {type: 'null'}
@@ -824,7 +840,7 @@ components:
       oneOf:
         - {$ref: '#/components/schemas/DraftComparison'}
         - {$ref: '#/components/schemas/SavedComparison'}
-      description: '직접 입력한 상품 또는 저장 상품 ID 중 한 가지를 사용한다. referenceClothingId를 생략하면 자동 비교한다.'
+      description: '현재 구현은 직접 입력한 상품만 지원한다. 저장 상품 ID 방식은 후속 설계다. referenceClothingId를 생략하면 자동 비교한다.'
     DraftComparison:
       type: object
       dependentSchemas:
@@ -860,6 +876,21 @@ components:
         hipWidthCm: {type: number}
         thighWidthCm: {type: number}
         riseCm: {type: number}
+    WaistRange:
+      type: object
+      additionalProperties: false
+      required: [status, gapCm, waistDifferenceCm]
+      properties:
+        status: {type: string, enum: [INCLUDED, OVERLAP, TOUCHING, OUTSIDE]}
+        gapCm: {type: number, minimum: 0, description: '범위 밖일 때 최소 간격, 그 외에는 0.'}
+        waistDifferenceCm: {type: [number, 'null'], minimum: 0, description: '양쪽이 밴딩이면 끝값별 절대 차이 평균, 한쪽만 밴딩이면 null.'}
+    RangeNotice:
+      type: object
+      additionalProperties: false
+      required: [clothing, waistRange]
+      properties:
+        clothing: {$ref: '#/components/schemas/ClothingSummary'}
+        waistRange: {$ref: '#/components/schemas/WaistRange'}
     Match:
       type: object
       description: '비교한 내 옷의 요약과 상품 사이즈의 실측 차이를 함께 담는다. 공동 1위인 옷이 여러 벌이면 옷마다 한 항목을 반환한다.'
@@ -868,6 +899,10 @@ components:
       properties:
         clothing: {$ref: '#/components/schemas/ClothingSummary'}
         differences: {$ref: '#/components/schemas/Differences'}
+        waistRange:
+          anyOf:
+            - {$ref: '#/components/schemas/WaistRange'}
+            - {type: 'null'}
         comparedCount: {type: integer, minimum: 1, maximum: 6}
         meanDifferenceCm: {type: number, minimum: 0, description: '절댓값 평균을 소수점 둘째 자리까지 표시한다. 순위와 동점 판정은 반올림 전에 계산한다.'}
     SizeResult:
@@ -881,10 +916,14 @@ components:
         measurements: {$ref: '#/components/schemas/Measurements'}
         status:
           type: string
-          enum: [MATCHED, NO_INPUT, NO_CLOTHES, NO_COMMON_MEASUREMENTS]
+          enum: [MATCHED, NO_INPUT, NO_CLOTHES, NO_COMMON_MEASUREMENTS, RANGE_ONLY]
           description: >-
             상품 실측이 비면 NO_INPUT, 같은 대분류에 내 옷이 없으면 NO_CLOTHES,
-            비교 대상과 공통 실측이 없으면 NO_COMMON_MEASUREMENTS, 비교할 수 있으면 MATCHED다.
+            공통 실측이 없으면 NO_COMMON_MEASUREMENTS, 범위만 판정하면 RANGE_ONLY, 점수를 계산하면 MATCHED다.
+        rangeNotices:
+          type: array
+          description: '점수 없는 범위 판정과 자동 비교에서 1위에 들지 않은 범위 밖 안내.'
+          items: {$ref: '#/components/schemas/RangeNotice'}
         matches:
           type: array
           items: {$ref: '#/components/schemas/Match'}

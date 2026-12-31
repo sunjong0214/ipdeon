@@ -3,6 +3,7 @@ import { fits, reasons, type Category, type ClothingInput, type ClothingDetails,
 import type { useWriteClothing } from './useClothes'
 import { clothingChanges } from './clothingChanges'
 import { MeasurementFields } from './MeasurementFields'
+import { parseMeasurements } from './measurements'
 import { ClothingPhotoField, type PhotoChoice } from './ClothingPhoto'
 
 type Props = {
@@ -60,16 +61,7 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
     const invalid: FieldErrors = {}
     if (!name) invalid.name = '옷 이름을 입력해 주세요.'
     if (!category) invalid.category = '상의 또는 하의를 선택해 주세요.'
-    const measurements: Record<string, number> = {}
-    for (const [key, value] of Object.entries(cm)) {
-      const raw = value.trim()
-      if (!raw) continue
-      if (!/^(?:\d+(?:\.\d)?|\.\d)$/.test(raw) || Number(raw) < 0.1 || Number(raw) > 300) {
-        invalid[`measurements.${key}`] = '0.1~300cm 사이에서 소수점 첫째 자리까지 입력해 주세요.'
-      } else {
-        measurements[key] = Number(raw)
-      }
-    }
+    const measurements = parseMeasurements(cm, invalid)
     const input: ClothingInput | undefined = category && {
       name, category, measurements, fitStatus: fit, dissatisfactionReason: reason,
       brand: text('brand') || null, sizeLabel: text('sizeLabel') || null, productUrl: text('productUrl') || null,
@@ -153,8 +145,7 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
           <p className="mt-1 text-sm text-muted-foreground">
             {category ? '알고 있는 부위만 cm 단위로 입력해 주세요.' : '대분류를 고르면 실측 항목이 나타나요.'}
           </p>
-          {category && <MeasurementFields category={category} values={cm} errors={errors}
-            onChange={(key, value) => setCm(previous => ({ ...previous, [key]: value }))} />}
+          {category && <MeasurementFields category={category} values={cm} errors={errors} onChange={setCm} />}
         </section>
         <section className={section}>
           <h2 className="text-lg font-bold">핏은 어떤가요?</h2>

@@ -13,14 +13,14 @@ import tools.jackson.databind.ValueDeserializer;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
 
 @Configuration(proxyBeanMethods = false)
-class ClothingJson {
+public class ClothingJson {
     @Bean
     JsonNullableJackson3Module jsonNullableModule() {
         return new JsonNullableJackson3Module();
     }
 
     // JSON 숫자가 enum 선언 순번으로 저장되지 않도록 명세의 문자열만 해석한다.
-    static <T extends Enum<T>> T choice(String field, Class<T> type, String value) {
+    public static <T extends Enum<T>> T choice(String field, Class<T> type, String value) {
         if (value == null) return null;
         try {
             return Enum.valueOf(type, value);
@@ -30,7 +30,7 @@ class ClothingJson {
     }
 
     // 숫자를 문자열로 바꾸거나 문자열 실측을 숫자로 해석하지 않는다.
-    static class Text extends ValueDeserializer<String> {
+    public static class Text extends ValueDeserializer<String> {
         @Override
         public String deserialize(JsonParser parser, DeserializationContext context) {
             if (!parser.hasToken(JsonToken.VALUE_STRING)) {
@@ -40,7 +40,7 @@ class ClothingJson {
         }
     }
 
-    static class Centimeters extends ValueDeserializer<BigDecimal> {
+    public static class Centimeters extends ValueDeserializer<BigDecimal> {
         @Override
         public BigDecimal deserialize(JsonParser parser, DeserializationContext context) {
             if (!parser.currentToken().isNumeric()) {

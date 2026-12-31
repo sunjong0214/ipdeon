@@ -4,7 +4,7 @@ import java.util.Set;
 
 public enum Category {
     TOP("shoulderWidthCm", "chestWidthCm", "sleeveLengthCm", "armholeCm"),
-    BOTTOM("waistWidthCm", "hipWidthCm", "thighWidthCm", "riseCm");
+    BOTTOM("waistWidthCm", "waistMinCm", "waistMaxCm", "hipWidthCm", "thighWidthCm", "riseCm");
 
     private final Set<String> parts;
 

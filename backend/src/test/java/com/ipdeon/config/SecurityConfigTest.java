@@ -15,6 +15,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.ipdeon.comparison.application.ComparisonService;
 import com.ipdeon.wardrobe.application.ClothingCreateService;
 import com.ipdeon.wardrobe.application.ClothingDeleteService;
 import com.ipdeon.wardrobe.application.ClothingImageQueryService;
@@ -33,6 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityConfigTest {
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    ComparisonService comparisons;
 
     @MockitoBean
     ClothingQueryService clothes;
