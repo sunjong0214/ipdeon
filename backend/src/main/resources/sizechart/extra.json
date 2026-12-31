@@ -1,0 +1,55 @@
+{
+  "maxOutputTokens": 800,
+  "responseJsonSchema": {
+    "properties": {
+      "answers": {
+        "items": {
+          "properties": {
+            "c": {
+              "type": "integer"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "기장",
+                "범위",
+                "앞뒤",
+                "복합 실측",
+                "보류"
+              ],
+              "type": "string"
+            },
+            "r": {
+              "type": "integer"
+            },
+            "roles": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "r",
+            "c",
+            "kind",
+            "roles",
+            "evidence"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "answers"
+    ],
+    "type": "object"
+  },
+  "responseMimeType": "application/json",
+  "thinkingConfig": {
+    "thinkingLevel": "minimal"
+  }
+}

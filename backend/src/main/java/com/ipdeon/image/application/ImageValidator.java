@@ -47,6 +47,12 @@ public final class ImageValidator {
     }
 
     public static Photo validate(byte[] bytes, String declaredType) {
+        return validateWithWidth(bytes, declaredType).photo();
+    }
+
+    public record ValidatedImage(Photo photo, int width) {}
+
+    public static ValidatedImage validateWithWidth(byte[] bytes, String declaredType) {
         if (bytes.length > MAX_BYTES) throw new TooLarge();
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(input);
@@ -66,10 +72,11 @@ public final class ImageValidator {
                 if (type.equals("image/png")) checkPngChunks(bytes);
                 var params = reader.getDefaultReadParam();
                 // 검증용 디코딩 결과는 축소하고 저장할 원본 바이트는 변경하지 않는다.
-                int step = Math.max(reader.getWidth(0), reader.getHeight(0)) / 2048 + 1;
+                int width = reader.getWidth(0);
+                int step = Math.max(width, reader.getHeight(0)) / 2048 + 1;
                 params.setSourceSubsampling(step, step, 0, 0);
                 reader.read(0, params);
-                return photo;
+                return new ValidatedImage(photo, width);
             } finally {
                 reader.dispose();
             }

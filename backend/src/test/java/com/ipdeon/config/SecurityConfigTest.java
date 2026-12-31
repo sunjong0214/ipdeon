@@ -16,13 +16,19 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.ipdeon.comparison.application.ComparisonService;
+import com.ipdeon.sizechart.application.SizeChartRecognitionService;
+import com.ipdeon.sizechart.application.ChartReader;
+import com.ipdeon.sizechart.application.DailyQuota;
 import com.ipdeon.wardrobe.application.ClothingCreateService;
 import com.ipdeon.wardrobe.application.ClothingDeleteService;
 import com.ipdeon.wardrobe.application.ClothingImageQueryService;
 import com.ipdeon.wardrobe.application.ClothingQueryService;
 import com.ipdeon.wardrobe.application.ClothingUpdateService;
 
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -37,6 +43,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     ComparisonService comparisons;
+
+    @MockitoBean
+    SizeChartRecognitionService recognitions;
 
     @MockitoBean
     ClothingQueryService clothes;
@@ -115,5 +124,41 @@ class SecurityConfigTest {
         mvc.perform(post("/api/v1/logout").with(csrf().asHeader()))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
+    }
+
+    private static final String RECOGNIZE = "/api/v1/size-charts/recognitions";
+
+    @Test void S01() throws Exception {
+        mvc.perform(multipart(RECOGNIZE).with(csrf().asHeader())).andExpect(status().isUnauthorized());
+    }
+
+    @Test void S02() throws Exception {
+        mvc.perform(multipart(RECOGNIZE).with(oauth2Login())).andExpect(status().isForbidden());
+    }
+
+    @Test void I03() throws Exception {
+        mvc.perform(multipart(RECOGNIZE).file("image", new byte[5242881]).param("category", "TOP")
+                .with(oauth2Login()).with(csrf().asHeader())).andExpect(status().is(413));
+        verifyNoInteractions(recognitions);
+    }
+
+    @Test void I05AndI06() throws Exception {
+        for (int count : List.of(0, 1, 2)) {
+            var request = multipart(RECOGNIZE).param("category", "TOP");
+            for (int i = 0; i < count; i++) request.file("image", new byte[count - 1]);
+            mvc.perform(request.with(oauth2Login()).with(csrf().asHeader())).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(recognitions);
+    }
+
+    @Test void recognitionErrors() throws Exception {
+        when(recognitions.recognize(eq(42L), any(), any(), any()))
+                .thenThrow(new DailyQuota.Exceeded(), new ChartReader.TimedOut(), new ChartReader.Unavailable(),
+                        new com.ipdeon.sizechart.domain.Chart.InvalidChart());
+        for (int status : List.of(429, 504, 503, 502)) {
+            mvc.perform(multipart(RECOGNIZE).file("image", new byte[1]).param("category", "BOTTOM")
+                    .with(oauth2Login().attributes(a -> a.put("memberId", 42L))).with(csrf().asHeader()))
+                    .andExpect(status().is(status)).andExpect(jsonPath("$.code").isNotEmpty());
+        }
     }
 }

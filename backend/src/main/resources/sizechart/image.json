@@ -1,0 +1,67 @@
+{
+  "maxOutputTokens": 4096,
+  "responseJsonSchema": {
+    "properties": {
+      "evidence": {
+        "items": {
+          "properties": {
+            "kind": {
+              "enum": [
+                "length",
+                "front_back",
+                "range",
+                "dual_units",
+                "compound"
+              ],
+              "type": "string"
+            },
+            "labels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "quote": {
+              "type": "string"
+            },
+            "scope": {
+              "enum": [
+                "title",
+                "row",
+                "column",
+                "cell"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "quote",
+            "kind",
+            "labels"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "grid": {
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "grid",
+      "evidence"
+    ],
+    "type": "object"
+  },
+  "responseMimeType": "application/json",
+  "thinkingConfig": {
+    "thinkingLevel": "minimal"
+  }
+}
