@@ -26,7 +26,12 @@ interface ClothingJpaRepository extends Repository<ClothingEntity, Long> {
 
     List<Row> findByMemberIdAndDeletedAtIsNullAndCategoryOrderByUpdatedAtDescIdDesc(long memberId, Category category);
 
-    record Row(Long id, String name, Category category, String sizeLabel, FitStatus fitStatus, String imageKey,
-               MeasurementEmbeddable measurements) {
+    @Query("select m.clothing.id, m from ClothingMeasurementEntity m where m.clothing.id in :ids")
+    List<PartRow> findMeasurements(List<Long> ids);
+
+    record PartRow(Long clothingId, ClothingMeasurementEntity measurement) {
+    }
+
+    record Row(Long id, String name, Category category, String sizeLabel, FitStatus fitStatus, String imageKey) {
     }
 }

@@ -107,10 +107,11 @@ class ClothingImageIntegrationTest extends MySqlTest {
         }).when(scopedDeletions).attempt(anyLong());
         scheduler = new ImageDeletionScheduler(pending, scopedDeletions, jdbc);
         jdbc.update("""
-                INSERT INTO clothes(member_id,name,category,brand,length_cm,created_at,updated_at)
-                VALUES (?, '회색 니트', 'TOP', '입던', 66, '2025-01-01', '2025-01-01')
+                INSERT INTO clothes(member_id,name,category,brand,created_at,updated_at)
+                VALUES (?, '회색 니트', 'TOP', '입던', '2025-01-01', '2025-01-01')
                 """, member);
         id = jdbc.queryForObject("SELECT id FROM clothes WHERE member_id=?", Long.class, member);
+        jdbc.update("INSERT INTO clothing_measurements(clothing_id,part,method,value_cm) VALUES (?,'LENGTH','LENGTH',66)", id);
         path = LIST + "/" + id;
         url = path + "/image";
     }
@@ -124,6 +125,7 @@ class ClothingImageIntegrationTest extends MySqlTest {
     @AfterEach
     void cleanup() throws IOException {
         jdbc.update("DELETE FROM pending_image_deletions WHERE member_id IN (?,?)", member, other);
+        jdbc.update("DELETE FROM clothing_measurements WHERE clothing_id IN (SELECT id FROM clothes WHERE member_id IN (?,?))", member, other);
         jdbc.update("DELETE FROM clothes WHERE member_id IN (?,?)", member, other);
         jdbc.update("DELETE FROM members WHERE id IN (?,?)", member, other);
         try (var files = Files.list(directory)) {

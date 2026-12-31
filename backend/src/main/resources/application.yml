@@ -3,6 +3,9 @@ ipdeon:
     directory: ${IPDEON_IMAGE_DIR:${user.home}/.ipdeon/images}
 
 spring:
+  flyway:
+    # Verify the V3 cutover before opting in to V4 with SPRING_FLYWAY_TARGET=latest.
+    target: "3"
   servlet:
     multipart:
       max-file-size: 5242880B

@@ -95,13 +95,13 @@ npm.cmd exec --yes --package=node-win-x64@24 --package=npm@11 -- npm run dev
 | `frontend` | `npm.cmd test` | Node.js 24 내장 테스트로 세션 조회, 로그아웃과 옷장 조회 응답 처리 확인 |
 | `frontend` | `npm.cmd run build` | TypeScript 타입 검사와 Vite 배포용 빌드 |
 
-DB 테스트는 기본적으로 Docker와 Testcontainers를 사용한다. 별도 MySQL로 실행하려면 **테스트 전용 DB**를 준비하고 `IPDEON_TEST_DB_URL`, `IPDEON_TEST_DB_USERNAME`, `IPDEON_TEST_DB_PASSWORD`를 설정한다. 지정한 DB에는 마이그레이션과 테스트 회원·세션이 남는다. Docker와 별도 테스트 DB가 모두 없으면 DB 테스트를 건너뛴다. 로그인 테스트는 로컬에서 제공자 응답을 모의하므로 실제 키가 필요 없다.
+DB 테스트는 기본적으로 Docker와 Testcontainers를 사용한다. 별도 MySQL로 실행하려면 **테스트 전용 DB**를 준비하고 `IPDEON_TEST_DB_URL`, `IPDEON_TEST_DB_USERNAME`, `IPDEON_TEST_DB_PASSWORD`를 설정한다. 지정한 DB에는 마이그레이션과 테스트 회원·세션이 남는다. Docker와 별도 테스트 DB가 모두 없으면 DB 테스트를 건너뛴다. V2부터 이전하는 검증에는 Docker 또는 같은 테스트 계정의 **별도 빈 DB** 주소 `IPDEON_MIGRATION_TEST_DB_URL`을 사용한다. 로그인 테스트는 로컬에서 제공자 응답을 모의하므로 실제 키가 필요 없다.
 
 ## 데이터베이스
 
 [전체 ERD](docs/erd.svg) · [Flyway V1 업무 테이블](backend/src/main/resources/db/migration/V1__create_ipdeon_tables.sql) · [V2 이미지 삭제 대기](backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql) · [검증 결과](docs/domain-model.md#7-최종-erd-검토와-ddl-검증)
 
-V1은 회원, 옷, 저장 상품, 상품 사이즈를 위한 MySQL 업무 테이블을 생성한다. V2는 [이전 사진 삭제 재시도](docs/architecture.md#이미지-삭제-재시도)에 필요한 파일 키를 보관한다. Spring Session JDBC가 제공하는 MySQL 스크립트로 세션 테이블 두 개를 별도로 초기화한다. Hibernate는 매핑만 검증한다. 조회용 인덱스는 기능 구현 후 실제 SQL과 실행 계획을 확인해 결정한다.
+V1은 회원, 옷, 저장 상품, 상품 사이즈를 위한 MySQL 업무 테이블을 생성한다. V2는 [이전 사진 삭제 재시도](docs/architecture.md#이미지-삭제-재시도)에 필요한 파일 키를 보관한다. [실측 이전](docs/measurement-migration.md)은 기본 V3에서 두 실측 테이블을 생성하고 데이터를 대조한다. V4의 기존 컬럼 제거는 전환 검증 후 별도로 적용한다. Spring Session JDBC가 제공하는 MySQL 스크립트로 세션 테이블 두 개를 별도로 초기화한다. Hibernate는 매핑만 검증한다. 조회용 인덱스는 기능 구현 후 실제 SQL과 실행 계획을 확인해 결정한다.
 
 ## 작업과 병합
 

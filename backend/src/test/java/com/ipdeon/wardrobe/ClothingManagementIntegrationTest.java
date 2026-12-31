@@ -61,18 +61,23 @@ class ClothingManagementIntegrationTest extends MySqlTest {
         other = member();
         jdbc.update("""
                 INSERT INTO clothes (member_id, name, category, brand, size_label, product_url, fit_status,
-                    dissatisfaction_reason, length_cm, chest_width_cm, sleeve_length_cm, hem_width_cm,
+                    dissatisfaction_reason,
                     created_at, updated_at)
                 VALUES (?, '회색 출근 니트', 'TOP', '입던', 'M', 'https://example.com/product/1', 'DISLIKE',
-                    'TOO_BIG', 66, 54.5, 59, 50, '2025-01-01', '2025-01-01')
+                    'TOO_BIG', '2025-01-01', '2025-01-01')
                 """, member);
         jdbc.update("""
-                INSERT INTO clothes (member_id, name, category, length_cm, waist_width_cm, hem_width_cm,
+                INSERT INTO clothes (member_id, name, category,
                     created_at, updated_at)
-                VALUES (?, '진청 데님', 'BOTTOM', 100, 39, 20, '2025-01-02', '2025-01-02')
+                VALUES (?, '진청 데님', 'BOTTOM', '2025-01-02', '2025-01-02')
                 """, member);
         top = id("TOP");
         bottom = id("BOTTOM");
+        jdbc.update("""
+                INSERT INTO clothing_measurements(clothing_id, part, method, value_cm)
+                VALUES (?, 'LENGTH','LENGTH',66), (?, 'CHEST','FLAT',54.5), (?, 'SLEEVE','LENGTH',59),
+                    (?, 'HEM','FLAT',50), (?, 'LENGTH','LENGTH',100), (?, 'WAIST','FLAT',39), (?, 'HEM','FLAT',20)
+                """, top, top, top, top, bottom, bottom, bottom);
     }
 
     private long member() {
@@ -87,6 +92,7 @@ class ClothingManagementIntegrationTest extends MySqlTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM clothing_measurements WHERE clothing_id IN (?,?)", top, bottom);
         jdbc.update("DELETE FROM clothes WHERE member_id IN (?,?)", member, other);
         jdbc.update("DELETE FROM members WHERE id IN (?,?)", member, other);
     }
@@ -96,7 +102,9 @@ class ClothingManagementIntegrationTest extends MySqlTest {
     }
 
     private Map<String, Object> row(long id) {
-        return jdbc.queryForMap("SELECT * FROM clothes WHERE id=?", id);
+        var parent = jdbc.queryForMap("SELECT * FROM clothes WHERE id=?", id);
+        parent.put("parts", jdbc.queryForList("SELECT * FROM clothing_measurements WHERE clothing_id=? ORDER BY id", id));
+        return parent;
     }
 
     private ResultActions detail(long id) throws Exception {
@@ -162,6 +170,40 @@ class ClothingManagementIntegrationTest extends MySqlTest {
     }
 
     @Test
+    void onlyChangedPartsAreWrittenAndMeasurementOnlyChangesMoveTheItemFirst() throws Exception {
+        var before = row(top);
+        saved(top, "{\"measurements\":{\"lengthCm\":66}}");
+        assertThat(row(top)).isEqualTo(before);
+        mvc.perform(get(LIST).with(as(member))).andExpect(jsonPath("$.items[0].id").value(bottom));
+
+        var ids = jdbc.queryForList("SELECT id FROM clothing_measurements WHERE clothing_id=? ORDER BY id", Long.class, top);
+        saved(top, "{\"measurements\":{\"shoulderWidthCm\":45,\"chestWidthCm\":56}}")
+                .andExpect(jsonPath("$.measurements.shoulderWidthCm").value(45.0))
+                .andExpect(jsonPath("$.measurements.chestWidthCm").value(56.0));
+        assertThat(jdbc.queryForList("SELECT id FROM clothing_measurements WHERE clothing_id=? ORDER BY id", Long.class, top))
+                .hasSize(5).containsAll(ids);
+        assertThat(row(top).get("updated_at")).isNotEqualTo(before.get("updated_at"));
+        mvc.perform(get(LIST).with(as(member))).andExpect(jsonPath("$.items[0].id").value(top));
+    }
+
+    @Test
+    void rollingBackAfterFlushRestoresParentAndMeasurements(@Autowired jakarta.persistence.EntityManager em)
+            throws Exception {
+        var before = row(top);
+        var tx = transactions.getTransaction(new DefaultTransactionDefinition());
+        try {
+            change(top, "{\"measurements\":{\"sleeveLengthCm\":null,\"chestWidthCm\":56}}")
+                    .andExpect(status().isOk());
+            em.flush();
+            assertThat(row(top).get("parts")).isNotEqualTo(before.get("parts"));
+            assertThat(row(top).get("updated_at")).isNotEqualTo(before.get("updated_at"));
+        } finally {
+            transactions.rollback(tx);
+        }
+        assertThat(row(top)).isEqualTo(before);
+    }
+
+    @Test
     void measurementChangesArePerPart() throws Exception {
         for (String value : new String[]{"0.1", "300.0", "56"}) {
             saved(top, "{\"measurements\":{\"chestWidthCm\":" + value + "}}")
@@ -174,16 +216,16 @@ class ClothingManagementIntegrationTest extends MySqlTest {
         saved(top, """
                 {"measurements":{"lengthCm":null,"chestWidthCm":null,"hemWidthCm":null}}
                 """).andExpect(jsonPath("$.measurements").isEmpty());
+        assertThat(row(top).get("parts")).isEqualTo(java.util.List.of());
         saved(top, "{\"sizeLabel\":\"L\"}").andExpect(jsonPath("$.measurements").isEmpty());
     }
 
     @Test
-    void categoryChangeClearsAllColumnsIncludingSharedParts() throws Exception {
+    void categoryChangeClearsAllPartsIncludingSharedOnes() throws Exception {
         saved(top, "{\"category\":\"TOP\"}").andExpect(jsonPath("$.measurements.length()").value(4));
         saved(top, "{\"category\":\"BOTTOM\"}").andExpect(jsonPath("$.measurements").isEmpty())
                 .andExpect(jsonPath("$.sizeLabel").value("M"));
-        var columns = row(top).entrySet().stream().filter(e -> e.getKey().endsWith("_cm")).toList();
-        assertThat(columns).hasSize(10).allMatch(e -> e.getValue() == null);
+        assertThat(row(top).get("parts")).isEqualTo(java.util.List.of());
         saved(bottom, """
                 {"category":"TOP","measurements":{"chestWidthCm":54}}
                 """).andExpect(jsonPath("$.measurements.length()").value(1))
@@ -192,6 +234,10 @@ class ClothingManagementIntegrationTest extends MySqlTest {
                 {"category":"BOTTOM","measurements":{"waistWidthCm":39}}
                 """).andExpect(jsonPath("$.measurements.length()").value(1))
                 .andExpect(jsonPath("$.measurements.waistWidthCm").value(39.0));
+        saved(bottom, "{\"measurements\":{\"lengthCm\":99,\"hemWidthCm\":20}}");
+        saved(bottom, "{\"category\":\"TOP\",\"measurements\":{\"lengthCm\":65}}")
+                .andExpect(jsonPath("$.measurements.length()").value(1))
+                .andExpect(jsonPath("$.measurements.lengthCm").value(65.0));
     }
 
     @ParameterizedTest
@@ -320,7 +366,7 @@ class ClothingManagementIntegrationTest extends MySqlTest {
     void serializesWritesToOneActiveRow(String scenario, String first, String second,
                                         int firstStatus, int secondStatus) throws Exception {
         boolean different = scenario.equals("CC-06");
-        if (different) jdbc.update("UPDATE clothes SET waist_width_cm=37 WHERE id=?", bottom);
+        if (different) jdbc.update("UPDATE clothing_measurements SET value_cm=37 WHERE clothing_id=? AND part='WAIST'", bottom);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             // 첫 요청의 서비스 트랜잭션을 외부에서 열어 커밋 전까지 잠금을 유지한다.
             var transaction = transactions.getTransaction(new DefaultTransactionDefinition());
@@ -353,10 +399,10 @@ class ClothingManagementIntegrationTest extends MySqlTest {
             if (first.equals(DELETE)) assertThat(result.get("name")).isEqualTo("회색 출근 니트");
         } else {
             assertThat(result.get("deleted_at")).isNull();
-            assertThat(result.get("waist_width_cm")).isNull();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM clothing_measurements WHERE clothing_id=? AND part='WAIST'", Integer.class, top)).isZero();
             if (scenario.equals("CC-08")) {
                 assertThat(result.get("category")).isEqualTo("BOTTOM");
-                assertThat(result.get("chest_width_cm")).isNull();
+                assertThat(result.get("parts")).isEqualTo(java.util.List.of());
             } else if (second.equals(CHEST)) {
                 detail(top).andExpect(jsonPath("$.measurements.chestWidthCm").value(56.0));
             } else {

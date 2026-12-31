@@ -19,7 +19,7 @@ class DatabaseSetupTest extends MySqlTest {
     void migratesEmptyDatabase(@Autowired JdbcTemplate jdbc) {
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank",
-                String.class)).startsWith("1", "2");
+                String.class)).startsWith("1", "2", "3");
     }
 
     @Test

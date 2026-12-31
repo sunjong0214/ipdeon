@@ -1,8 +1,8 @@
 # 입던 MVP 도메인과 ERD
 
-[MVP 명세](wardrobe-mvp.md)와 [백엔드 아키텍처](architecture.md)를 기준으로 회원, 옷, 저장 상품, 상품 사이즈를 네 테이블에 저장한다. 사이즈 비교 결과는 요청할 때 계산한다.
+[MVP 명세](wardrobe-mvp.md)와 [백엔드 아키텍처](architecture.md)를 기준으로 회원, 옷, 저장 상품, 상품 사이즈와 두 종류의 실측을 저장한다. 사이즈 비교 결과는 요청할 때 계산한다.
 
-[전체 ERD](erd.svg) · [Flyway V1 DDL](../backend/src/main/resources/db/migration/V1__create_ipdeon_tables.sql) · [V2 이미지 삭제 대기](../backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql) · [검토와 검증 결과](#7-최종-erd-검토와-ddl-검증)
+[전체 ERD](erd.svg) · [Flyway V1 DDL](../backend/src/main/resources/db/migration/V1__create_ipdeon_tables.sql) · [V2 이미지 삭제 대기](../backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql) · [V3·V4 실측 이전과 검증](measurement-migration.md) · [검토와 검증 결과](#7-최종-erd-검토와-ddl-검증)
 
 ## 1. 어디까지 한 기능으로 묶을까?
 
@@ -38,9 +38,9 @@
 
 회원 한 명은 옷과 상품을 각각 0개 이상 가질 수 있다. 상품은 사이즈를 등록하기 전에도 저장할 수 있다. 구매한 사이즈를 옷장에 등록하면 실측을 복사하므로 원본을 삭제해도 옷은 남는다.
 
-[![입던 업무 테이블 4개와 이미지 삭제 대기 테이블의 컬럼과 키, 관계](erd.svg)](erd.svg)
+[![입던 업무 테이블 6개와 이미지 삭제 대기 테이블의 컬럼과 키, 관계](erd.svg)](erd.svg)
 
-그림을 클릭하면 확대할 수 있다. `GEN`은 MySQL이 계산하는 컬럼이다. [물리 ERD 설계](#6-물리-erd-설계)에 제약과 저장 규칙을 정리했다.
+그림은 V4 적용 후 기준이다. V3에서는 기존 실측 컬럼 20개도 남아 있다. `GEN`은 MySQL이 계산하는 컬럼이다. [물리 ERD 설계](#6-물리-erd-설계)에 제약과 저장 규칙을 정리했다.
 
 <details>
 <summary>Mermaid로 보는 테이블 관계와 컬럼</summary>
@@ -51,6 +51,28 @@ erDiagram
     members ||--o{ saved_products : "저장"
     members ||--o{ pending_image_deletions : "삭제 대기"
     saved_products ||--o{ product_sizes : "포함"
+    clothes ||--o{ clothing_measurements : "실측"
+    product_sizes ||--o{ product_size_measurements : "실측"
+    clothing_measurements {
+        bigint id PK
+        bigint clothing_id FK
+        string part
+        string method
+        string measurement_condition
+        decimal value_cm
+        decimal min_cm
+        decimal max_cm
+    }
+    product_size_measurements {
+        bigint id PK
+        bigint product_size_id FK
+        string part
+        string method
+        string measurement_condition
+        decimal value_cm
+        decimal min_cm
+        decimal max_cm
+    }
     pending_image_deletions {
         bigint id PK
         bigint member_id FK
@@ -78,16 +100,6 @@ erDiagram
         string image_key
         string fit_status "NOT NULL, 기본값 UNRATED"
         string dissatisfaction_reason
-        decimal length_cm
-        decimal hem_width_cm
-        decimal shoulder_width_cm
-        decimal chest_width_cm
-        decimal sleeve_length_cm
-        decimal armhole_cm
-        decimal waist_width_cm
-        decimal hip_width_cm
-        decimal thigh_width_cm
-        decimal rise_cm
         datetime created_at
         datetime updated_at
         datetime deleted_at
@@ -110,16 +122,6 @@ erDiagram
         bigint saved_product_id FK
         string size_label
         string normalized_size_label "DB 생성 컬럼"
-        decimal length_cm
-        decimal hem_width_cm
-        decimal shoulder_width_cm
-        decimal chest_width_cm
-        decimal sleeve_length_cm
-        decimal armhole_cm
-        decimal waist_width_cm
-        decimal hip_width_cm
-        decimal thigh_width_cm
-        decimal rise_cm
         datetime created_at
         datetime updated_at
     }
@@ -133,6 +135,8 @@ erDiagram
 | `clothes` | 회원이 가진 옷 한 벌 | `member_id`로 소유자를 찾는다. 이름과 대분류만 사용자 필수 입력이다. 미평가와 불만족은 구분한다. |
 | `saved_products` | 사용자가 따로 저장한 상품 하나 | `member_id`로 소유자를 찾는다. 상품명과 대분류만 필수다. 사이즈를 입력하지 않은 상품도 표현할 수 있다. |
 | `product_sizes` | 저장 상품의 사이즈 하나 | `(saved_product_id, normalized_size_label)` 조합에 유일 제약을 둔다. 대분류는 상품에서 가져온다. |
+| `clothing_measurements` | 내 옷의 부위별 실측 하나 | 옷·부위·측정 방식·조건 조합이 유일하다. |
+| `product_size_measurements` | 상품 사이즈의 부위별 실측 하나 | 사이즈·부위·측정 방식·조건 조합이 유일하다. |
 | `pending_image_deletions` | 삭제해야 할 이전 파일 하나 | 회원 ID로 대기 작업을 찾고 키의 중복 등록을 막는다. |
 
 옷과 상품에는 브랜드, 상품 URL, 이미지 식별자를 선택 필드로 둔다. 가격은 저장 상품에만, 핏 평가와 선택적 불만족 사유는 옷에만 둔다. 옷장은 회원이 소유한 옷의 목록으로 표현한다.
@@ -181,23 +185,23 @@ MVP에서는 휴지통과 사용자 복구 기능을 제공하지 않는다. 보
 
 ### 실측 저장 방식(확정)
 
-`clothes`와 `product_sizes`에 아래 10개 실측 컬럼을 각각 둔다. 각 값은 cm 단위로 MySQL에서는 `DECIMAL(4,1)`, Java에서는 `BigDecimal`로 다룬다. 실측을 읽기 위한 별도 테이블이나 조인이 필요 없다. 부위를 추가하면 두 테이블의 스키마를 함께 변경해야 한다.
+옷은 `clothing_measurements`, 상품 사이즈는 `product_size_measurements`에 실측을 저장한다. 부모 ID와 `part`, `method`, `measurement_condition` 조합에 유일 제약을 둔다. 미입력 부위는 행을 만들지 않는다. 현재 옷장 API는 `DEFAULT` 조건의 단일값만 읽고 쓴다. 상품 사이즈는 스키마와 기존 데이터 이전만 적용했다.
 
-| 적용 대상 | 실측 컬럼 |
+| 부위 코드 | 측정 방식 |
 | --- | --- |
-| 상의·하의 공통 | `length_cm`, `hem_width_cm` |
-| 상의 | `shoulder_width_cm`, `chest_width_cm`, `sleeve_length_cm`, `armhole_cm` |
-| 하의 | `waist_width_cm`, `hip_width_cm`, `thigh_width_cm`, `rise_cm` |
+| LENGTH, SLEEVE, ARMHOLE, RISE | LENGTH |
+| SHOULDER | WIDTH |
+| HEM, CHEST, WAIST, HIP, THIGH | FLAT |
 
-모르는 부위와 해당 대분류에서 쓰지 않는 부위는 DB에서 `NULL`로 둔다. 비교할 때는 양쪽에 입력된 부위만 사용한다.
+cm 단위로 MySQL `DECIMAL(4,1)`과 Java `BigDecimal`을 사용한다. 단일값은 `value_cm`만 채우고 범위는 `min_cm`과 `max_cm`을 함께 채운다. [이전 순서와 검증](measurement-migration.md)을 참고한다.
 
 **실측 입력 정책(확정)** — 값이 있으면 0.1cm 이상 300.0cm 이하, 소수점 첫째 자리까지 허용한다. `DECIMAL(4,1)`만으로는 이 범위를 보장할 수 없으므로 비교하거나 저장하기 전에 원래 입력값의 범위와 자릿수를 검증한다. [MVP의 실측 입력 검증](wardrobe-mvp.md#실측-입력-검증)에 경계값과 기대 결과를 정리했다.
 
 ### 대분류 변경 시 실측 초기화(확정)
 
-상의에서 하의로, 또는 하의에서 상의로 변경할 때 사용자 확인을 거쳐 기존 실측을 모두 비운다. 공통 컬럼인 `length_cm`과 `hem_width_cm`도 초기화한다. 변경을 취소하거나 같은 대분류를 다시 선택하면 기존 실측을 유지한다.
+상의에서 하의로, 또는 하의에서 상의로 변경할 때 사용자 확인을 거쳐 기존 실측을 모두 비운다. 공통 부위인 총장과 밑단 단면도 초기화한다. 변경을 취소하거나 같은 대분류를 다시 선택하면 기존 실측을 유지한다.
 
-대분류와 실측은 함께 저장한다. 확인 후 새로 입력한 부위만 값을 저장하고 나머지는 `NULL`로 둔다. 새로 입력한 값이 없으면 실측 10개가 모두 `NULL`이다. 표기 사이즈는 실측에 포함되지 않는다.
+대분류와 실측은 함께 저장한다. 확인 후 새로 입력한 부위만 저장한다. 새 입력이 없으면 실측 행이 없다. 표기 사이즈는 실측에 포함되지 않는다.
 
 옷장의 옷은 해당 `clothes` 한 행에 적용한다. 저장 상품은 `saved_products`의 대분류를 모든 사이즈가 공유하므로 해당 상품의 `product_sizes` 전체에 같은 규칙을 적용한다. 이미 옷장에 복사된 옷은 독립적으로 유지한다. [대분류 변경 검증](wardrobe-mvp.md#대분류-변경-검증)을 참고한다.
 
@@ -205,10 +209,10 @@ MVP에서는 휴지통과 사용자 복구 기능을 제공하지 않는다. 보
 
 | 저장한 값 | 다시 조회했을 때의 기대 결과 |
 | --- | --- |
-| 옷장에 상의 ‘회색 니트’를 실측 없이 등록 | 실측 10개가 모두 `NULL`이다. 어떤 부위도 0cm로 비교하지 않는다. |
+| 옷장에 상의 ‘회색 니트’를 실측 없이 등록 | 실측 행이 없다. 어떤 부위도 0cm로 비교하지 않는다. |
 | 상의 상품 M에 총장 68cm만 입력 | 상품의 대분류를 기준으로 `TopMeasurement`에 총장만 담는다. |
 | 하의 상품 30에 총장 68cm만 입력 | 동일한 총장이라도 `BottomMeasurement`에 총장만 담는다. |
-| 하의 상품 30의 허리 단면 39cm를 옷장에 복사한 뒤 옷에서만 40cm로 수정 | 옷은 40cm, 저장한 상품은 39cm다. 두 행 모두 상의 전용 컬럼은 `NULL`이다. |
+| 하의 상품 30의 허리 단면 39cm를 옷장에 복사한 뒤 옷에서만 40cm로 수정 | 옷은 40cm, 저장한 상품은 39cm다. 양쪽 모두 상의 전용 실측이 없다. |
 
 ## 4. 명세를 대입한 예시
 
@@ -255,26 +259,28 @@ V1에는 조회 최적화용 인덱스를 추가하지 않는다. DB에서 확�
 
 옷장 목록과 비교 기능을 구현한 뒤 실제 JPA SQL과 기존 인덱스를 확인한다. 회원별 옷 수와 논리 삭제 비율이 다른 데이터로 [EXPLAIN ANALYZE](https://dev.mysql.com/doc/refman/8.4/en/explain.html)를 실행해 후보 인덱스 추가 전후의 처리 행 수와 실행 시간을 비교한다.
 
-### CHECK 제약 미사용(확정)
+### CHECK 제약 적용 범위(확정)
 
 `members`, `clothes`, `saved_products`, `product_sizes`에 `CHECK` 제약을 두지 않는다. 가격과 실측의 허용 범위, Enum 허용값, 핏 평가와 불만족 사유의 조합은 [백엔드에서 검증](architecture.md#저장-전-입력-검증)한다. 기존 `PRIMARY KEY`, `NOT NULL`, 복합 `UNIQUE`, 외래 키와 `ON DELETE RESTRICT`는 유지한다.
 
-Flyway 마이그레이션 적용 후 네 업무 테이블에 `CHECK` 제약이 없고 기존 키와 필수 컬럼 제약이 유지되는지 확인한다.
+두 실측 테이블은 단일값과 범위의 혼용, 불완전한 범위, 역전된 양 끝값과 허용 범위 밖의 수치를 `CHECK`로 차단한다. 소수 자릿수는 DB 변환 전에 백엔드에서 검사한다.
 
 ### 기본 키(확정)
 
-네 업무 테이블은 각각 `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY`를 사용한다. 새 행을 저장할 때 MySQL이 테이블별로 ID를 발급한다. Spring Session JDBC가 관리하는 세션 테이블은 적용 대상에서 제외한다.
+모든 업무 테이블은 각각 `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY`를 사용한다. 새 행을 저장할 때 MySQL이 테이블별로 ID를 발급한다. Spring Session JDBC가 관리하는 세션 테이블은 적용 대상에서 제외한다.
 
 ### 중복 검사와 복합 유일 제약(확정)
 
-애플리케이션이 저장 전에 중복을 검사하고, Flyway에서 아래 두 복합 `UNIQUE` 제약을 설정한다. 두 요청이 사전 검사를 모두 통과하더라도 DB에서 같은 조합을 중복 저장할 수 없도록 한다.
+애플리케이션이 저장 전에 중복을 검사하고, Flyway에서 아래 복합 `UNIQUE` 제약을 설정한다. 두 요청이 사전 검사를 모두 통과하더라도 DB에서 같은 조합을 중복 저장할 수 없도록 한다.
 
 | 테이블 | 복합 유일 제약 | 애플리케이션 처리 |
 | --- | --- | --- |
 | `members` | `UNIQUE (provider, provider_user_id)` | 같은 조합으로 등록된 회원이 있으면 해당 회원으로 로그인한다. |
 | `product_sizes` | `UNIQUE (saved_product_id, normalized_size_label)` | 앞뒤 공백과 대소문자 차이를 제거한 표기로 중복을 검사한다. 수정 시 자기 행은 제외한다. |
+| `clothing_measurements` | `UNIQUE (clothing_id, part, method, measurement_condition)` | 기존 행이 있으면 변경된 값만 수정한다. |
+| `product_size_measurements` | `UNIQUE (product_size_id, part, method, measurement_condition)` | 사이즈마다 독립적으로 적용한다. |
 
-두 제약 모두 컬럼 조합에 적용한다. 다른 상품에 같은 표기 사이즈를 저장할 수 있고, 같은 이메일로 가입한 카카오와 구글 회원은 독립적으로 유지한다.
+다른 상품에 같은 표기 사이즈를 저장할 수 있고, 같은 이메일로 가입한 카카오와 구글 회원은 독립적으로 유지한다.
 
 사이즈를 바꿀 때 이전 중복 키가 남지 않도록 MySQL이 `size_label`에서 `normalized_size_label`을 [생성 컬럼](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html)으로 계산해 저장한다. 식은 `NULLIF(UPPER(TRIM(size_label)), '')`이다. `M`, `m`, ` M `은 모두 `M`이 된다. 애플리케이션은 [표기 사이즈만 쓴다](architecture.md#상품-사이즈의-정규화).
 
@@ -284,7 +290,7 @@ Flyway 마이그레이션 적용 후 네 업무 테이블에 `CHECK` 제약이 �
 
 ### 물리적 외래 키(확정)
 
-V1의 세 관계와 V2의 삭제 대기 관계 모두 MySQL에 `FOREIGN KEY` 제약을 설정한다. 참조 컬럼은 부모의 기본 키와 같은 `BIGINT`를 사용한다. `AUTO_INCREMENT`는 각 테이블의 기본 키에만 적용한다.
+MySQL에서 V1의 세 관계, V2의 삭제 대기 관계와 V3의 두 실측 관계에 `FOREIGN KEY` 제약을 설정한다. 참조 컬럼은 부모의 기본 키와 같은 `BIGINT`를 사용한다. `AUTO_INCREMENT`는 각 테이블의 기본 키에만 적용한다.
 
 | 테이블 | 기본 키 | 외래 키 | 참조 대상 | ON DELETE |
 | --- | --- | --- | --- | --- |
@@ -292,6 +298,8 @@ V1의 세 관계와 V2의 삭제 대기 관계 모두 MySQL에 `FOREIGN KEY` 제
 | `clothes` | `id` | `member_id` | `members.id` | `RESTRICT` |
 | `saved_products` | `id` | `member_id` | `members.id` | `RESTRICT` |
 | `product_sizes` | `id` | `saved_product_id` | `saved_products.id` | `RESTRICT` |
+| `clothing_measurements` | `id` | `clothing_id` | `clothes.id` | `RESTRICT` |
+| `product_size_measurements` | `id` | `product_size_id` | `product_sizes.id` | `RESTRICT` |
 | `pending_image_deletions` | `id` | `member_id` | `members.id` | `RESTRICT` |
 
 구매한 사이즈를 옷장에 등록할 때는 값을 복사하므로 `clothes`와 원본 상품 또는 사이즈 사이에 외래 키를 두지 않는다. 원본 사이즈를 물리 삭제해도 복사한 옷은 유지된다.
@@ -326,7 +334,7 @@ V1의 세 관계와 V2의 삭제 대기 관계 모두 MySQL에 `FOREIGN KEY` 제
 
 ### 공통 시간 컬럼(확정)
 
-네 업무 테이블의 `created_at`과 `updated_at`은 모두 `DATETIME(6) NOT NULL`이다. [Spring Data JPA Auditing](architecture.md#생성-시각과-수정-시각-관리)이 등록 시 두 값을 채우고 수정 시 `updated_at`만 갱신한다. DB 기본값은 없으므로 직접 INSERT할 때도 두 시각을 전달한다. Spring Session JDBC 테이블은 이 규칙에서 제외한다.
+실측 행은 부모의 수정 시각을 사용한다. 기존 네 업무 테이블의 `created_at`과 `updated_at`은 모두 `DATETIME(6) NOT NULL`이다. [Spring Data JPA Auditing](architecture.md#생성-시각과-수정-시각-관리)이 등록 시 두 값을 채우고 수정 시 `updated_at`만 갱신한다. DB 기본값은 없으므로 직접 INSERT할 때도 두 시각을 전달한다. Spring Session JDBC 테이블은 이 규칙에서 제외한다.
 
 논리 삭제를 지원하는 `clothes`와 `saved_products`에만 `deleted_at DATETIME(6) NULL`을 둔다. 사용 중에는 `NULL`이며 논리 삭제 시 삭제 시각을 기록하고 `updated_at`도 갱신한다. 회원 탈퇴와 개별 상품 사이즈 삭제에는 기존 물리 삭제 정책을 적용한다.
 

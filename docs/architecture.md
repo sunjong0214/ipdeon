@@ -23,7 +23,7 @@ JPA 엔티티는 테이블과의 매핑을 담당한다. 도메인 모델은 기
 
 ### 업무 테이블과 세션 테이블
 
-[Flyway V1](../backend/src/main/resources/db/migration/V1__create_ipdeon_tables.sql)으로 업무 테이블 네 개를 생성하고 [V2](../backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql)로 이미지 삭제 대기 테이블을 추가한다. 백엔드를 구성할 때 MySQL용 Flyway 모듈을 포함하고 Hibernate는 `ddl-auto=validate`로 매핑을 검증한다. Spring Session JDBC의 테이블은 선택한 버전의 MySQL 스키마를 별도로 적용하고, 같은 테이블을 두 초기화 경로에서 중복 생성하지 않도록 한다.
+[Flyway V1](../backend/src/main/resources/db/migration/V1__create_ipdeon_tables.sql)으로 업무 테이블 네 개를 생성하고 [V2](../backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql)로 이미지 삭제 대기 테이블을 추가한다. [V3와 V4](measurement-migration.md)는 실측 행 이전과 기존 컬럼 제거를 분리한다. 백엔드를 구성할 때 MySQL용 Flyway 모듈을 포함하고 Hibernate는 `ddl-auto=validate`로 매핑을 검증한다. Spring Session JDBC의 테이블은 선택한 버전의 MySQL 스키마를 별도로 적용하고, 같은 테이블을 두 초기화 경로에서 중복 생성하지 않도록 한다.
 
 ### 세션과 쿠키의 만료 시각
 
@@ -132,7 +132,7 @@ DB에서 A를 B로 교체한 직후 서버가 종료되면 A를 지우는 코드
 
 ### 저장 전 입력 검증
 
-[업무 테이블에 CHECK 제약을 두지 않으므로](domain-model.md#check-제약-미사용확정) 백엔드에서 등록과 수정에 같은 검증 규칙을 적용한다. Flyway로 스키마를 관리하고 Hibernate의 자동 DDL로도 `CHECK`를 추가하지 않는다.
+등록과 수정에 같은 백엔드 검증 규칙을 적용한다. [실측 테이블의 CHECK](domain-model.md#check-제약-적용-범위확정)는 Flyway에서 관리한다. DB가 소수 자릿수를 변환하기 전에 원래 값으로 검사한다.
 
 - [상품 가격](wardrobe-mvp.md#상품-가격-검증)은 입력한 경우 0원 이상인 정수인지, `Integer` 범위에 속하는지 확인한다. 미입력과 0원을 구분한다.
 - [실측](wardrobe-mvp.md#실측-입력-검증)은 비교하거나 저장하기 전에 입력값이 0.1~300.0cm 범위이고 소수점 첫째 자리 이내인지 확인한다. 가격과 실측 모두 원래 입력값의 자릿수를 검증하기 전에 반올림하거나 버리지 않는다.
@@ -183,7 +183,11 @@ DB에서 A를 B로 교체한 직후 서버가 종료되면 A를 지우는 코드
 
 ### 실측 저장과 복원
 
-영속성 계층은 [실측 컬럼 10개](domain-model.md)를 `@Embeddable` 클래스인 `MeasurementEmbeddable`에 한 번 매핑한다. `ClothingEntity`와 `ProductSizeEntity`에서 각각 `@Embedded`로 사용한다. 구매한 사이즈를 옷장에 등록할 때는 실측값을 복사해 각 행이 독립적으로 유지되게 한다.
+옷은 `ClothingEntity`에서 `ClothingMeasurementEntity`를 일대다로 관리한다. 등록 시 입력한 부위만 저장한다. 수정 시 부모의 쓰기 잠금을 얻고 같은 트랜잭션에서 실측을 읽어 변경된 값만 반영한다. 빠진 행은 추가하고 지운 행은 `orphanRemoval`로 제거한다. 대분류가 바뀌면 공통 부위도 새 입력 기준으로 초기화한다. 논리 삭제 시 실측 행을 유지한다.
+
+실측만 바뀌면 부모의 `markUpdated()`로 수정 시각 갱신을 유도한다. `BigDecimal.compareTo`로 66.0과 66을 같은 값으로 처리한다. 목록은 활성 옷 요약을 정렬해 읽고, 결과가 있으면 해당 ID의 실측을 한 번 더 읽어 부모별로 묶는다. 상세는 한 벌의 실측만 읽는다.
+
+상품 사이즈의 실측은 이번에 스키마와 이전만 적용한다. 구매 후 등록을 구현할 때는 [실측](domain-model.md#실측-저장-방식확정)을 독립적으로 복사한다.
 
 `MeasurementMapper`는 옷의 대분류 또는 해당 사이즈가 속한 상품의 대분류를 받아 `TopMeasurement`와 `BottomMeasurement` 중 하나로 복원한다. 총장과 밑단 단면은 공통이므로 입력된 부위만으로 대분류를 추측하지 않는다. 실측 전체가 비어 있어도 미입력 상태를 유지한다. 도메인 타입에는 JPA 어노테이션을 붙이지 않는다.
 
@@ -218,7 +222,7 @@ DB에서 A를 B로 교체한 직후 서버가 종료되면 A를 지우는 코드
 
 **빈 변경 요청.** 편집 전후 값이 같으면 저장 버튼을 비활성화한다. 직접 `{}`를 보내도 소유권과 삭제 여부를 확인한다. 현재 값과 변경 결과가 동일하면 관리 중인 엔티티에 다시 대입하지 않고 200과 현재 상세를 반환한다. 수정 시각과 목록 정렬은 유지된다.
 
-**실측 매핑.** `Measurement`를 sealed interface로 두고 `TopMeasurement`와 `BottomMeasurement`가 각각 여섯 부위를 표현한다. [실측 저장과 복원](#실측-저장과-복원)에 따라 `MeasurementEmbeddable`과 `MeasurementMapper`를 도입한다. 등록 및 목록 조회도 함께 회귀 검증한다. 실측이 전부 비어 있어도 대분류는 유지하고 API에 `measurements: {}`를 반환한다. 비교용 공통 변환은 사이즈 비교 기능에서 다룬다.
+**실측 매핑.** `Measurement`를 sealed interface로 두고 `TopMeasurement`와 `BottomMeasurement`가 각각 여섯 부위를 표현한다. [실측 저장과 복원](#실측-저장과-복원)에 따라 `MeasurementMapper`가 실측 행과 도메인 사이를 변환한다. 등록 및 목록 조회도 함께 회귀 검증한다. 실측이 전부 비어 있어도 대분류는 유지하고 API에 `measurements: {}`를 반환한다. 비교용 공통 변환은 사이즈 비교 기능에서 다룬다.
 
 **동시 변경.** `ClothingRepository`의 변경용 조회를 `ClothingRepositoryAdapter`와 `ClothingJpaRepository`에서 `PESSIMISTIC_WRITE`로 구현한다. 수정·삭제 트랜잭션 안에서 잠금을 획득한 후 최신 상태에 요청을 적용하고 커밋 또는 롤백으로 잠금을 해제한다. 목록·상세 조회와 사용자의 편집 시간에는 쓰기 잠금을 잡지 않는다. 같은 필드의 연속 수정은 나중에 잠금을 얻어 성공한 변경이 남는다. 이전 화면에서 시작된 편집을 별도 버전으로 감지하지 않는다.
 

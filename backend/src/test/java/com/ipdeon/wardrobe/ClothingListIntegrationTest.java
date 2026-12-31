@@ -43,9 +43,30 @@ class ClothingListIntegrationTest extends MySqlTest {
         long deleted = insert(a, "삭제한 맨투맨", "TOP", 23);
         shirt = insert(b, "흰색 셔츠", "TOP", 24);
         jdbc.update("UPDATE clothes SET deleted_at = NOW() WHERE id = ?", deleted);
-        jdbc.update("UPDATE clothes SET chest_width_cm = 54.5, size_label = 'M', fit_status = 'LIKE' WHERE id = ?", grey);
+        jdbc.update("UPDATE clothes SET size_label = 'M', fit_status = 'LIKE' WHERE id = ?", grey);
         jdbc.update("UPDATE clothes SET image_key = 'private-key' WHERE id = ?", black);
-        jdbc.update("UPDATE clothes SET waist_width_cm = 39, shoulder_width_cm = 40 WHERE id = ?", jeans);
+        jdbc.update("""
+                INSERT INTO clothing_measurements(clothing_id, part, method, value_cm)
+                VALUES (?, 'CHEST', 'FLAT', 54.5), (?, 'WAIST', 'FLAT', 39), (?, 'SHOULDER', 'WIDTH', 40)
+                """, grey, jeans, jeans);
+    }
+
+    @Test
+    void listQueryCountIsIndependentOfClothingCount(@Autowired jakarta.persistence.EntityManagerFactory factory)
+            throws Exception {
+        var stats = factory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean original = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            long before = stats.getPrepareStatementCount();
+            list(a, "").andExpect(status().isOk());
+            org.assertj.core.api.Assertions.assertThat(stats.getPrepareStatementCount() - before).isEqualTo(2);
+            before = stats.getPrepareStatementCount();
+            list(c, "").andExpect(status().isOk());
+            org.assertj.core.api.Assertions.assertThat(stats.getPrepareStatementCount() - before).isEqualTo(1);
+        } finally {
+            stats.setStatisticsEnabled(original);
+        }
     }
 
     private long member() {
