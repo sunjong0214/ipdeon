@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { compare, rangeText, selectReference, type Match, type Request, type SizeResult } from './comparison'
 import { parts, valueText } from './measurements'
 import { fits } from './clothes'
+import { SaveProductDialog } from './SaveProductDialog'
 import { ClothingPhoto } from './ClothingPhoto'
 import type { ComparisonProps } from './ComparisonHome'
 
@@ -57,6 +58,7 @@ function MatchDetails({ match, size }: { match: Match, size: SizeResult }) {
 
 export function ComparisonResults({ draft, setDraft, items, request, csrfToken, onExpired, onRefresh,
   onCreate, openWardrobe }: ComparisonProps & { request: Request }) {
+  const [saving, setSaving] = useState(false)
   const query = useQuery({
     queryKey: ['comparison', request],
     queryFn: ({ signal }) => compare(request, csrfToken, signal),
@@ -82,6 +84,19 @@ export function ComparisonResults({ draft, setDraft, items, request, csrfToken, 
           onClick={() => setDraft({ ...draft, request: undefined })}>입력 수정</button>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">내 옷 → 새 상품 순서예요. 차이가 양수면 새 상품의 실측이 더 커요.</p>
+      {result && (draft.savedName ? (
+        <p role="status" className="mt-4 rounded-xl bg-muted p-4 text-sm font-semibold wrap-anywhere">
+          ‘{draft.savedName}’ 상품을 저장했어요.
+        </p>
+      ) : (
+        <button type="button" className="mt-4 w-full cursor-pointer rounded-xl bg-primary px-5 py-3 font-bold text-white"
+          onClick={() => setSaving(true)}>상품 저장</button>
+      ))}
+      {saving && <SaveProductDialog request={request} csrfToken={csrfToken} onExpired={onExpired} onRefresh={onRefresh}
+        onClose={savedName => {
+          if (savedName) setDraft({ ...draft, savedName })
+          setSaving(false)
+        }} />}
       {options.length > 0 && <label className="mt-6 block font-semibold">기준 옷 선택
         <select value={request.referenceClothingId ?? ''} onChange={e => choose(Number(e.target.value) || undefined)}
           className="mt-2 block h-12 w-full rounded-xl border border-border bg-white px-3 font-normal outline-primary">

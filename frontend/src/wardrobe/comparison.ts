@@ -4,7 +4,7 @@ import type { Fields, Measurements } from './measurements'
 export type DraftSize = { sizeLabel: string, values: Fields, review?: string[] }
 export type Size = { sizeLabel: string | null, measurements: Measurements }
 export type Request = { category: Category, sizes: Size[], referenceClothingId?: number }
-export type Draft = { category: Category, rows: DraftSize[], request?: Request, warnings?: string[] }
+export type Draft = { category: Category, rows: DraftSize[], request?: Request, warnings?: string[], savedName?: string }
 export type Range = {
   status: 'INCLUDED' | 'OVERLAP' | 'TOUCHING' | 'OUTSIDE'
   gapCm: number
@@ -54,7 +54,7 @@ export async function compare(request: Request, csrf: string, signal: AbortSigna
   if (response.status === 401) return { status: 'expired' } as const
   if (response.status === 403) return { status: 'refresh' } as const
   if (response.status === 404) return { status: 'missing' } as const
-  if (response.status === 400) {
+  if (response.status === 400 || response.status === 409) {
     const problem = await response.json()
     return { status: 'invalid', message: problem.errors?.[0]?.message ?? '입력한 사이즈를 확인해 주세요.' } as const
   }

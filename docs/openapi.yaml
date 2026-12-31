@@ -399,7 +399,7 @@ paths:
       tags: ['저장한 상품']
       operationId: saveProduct
       summary: '상품과 입력한 모든 사이즈를 함께 저장'
-      description: '추천 여부와 무관하게 전송한 모든 사이즈를 함께 저장한다. 옷장에는 추가되지 않는다.'
+      description: '추천 여부와 무관하게 전송한 모든 사이즈를 입력 순서대로 함께 저장한다. 옷장에는 추가되지 않는다. 비교와 저장 모두 앞뒤 공백과 대소문자를 무시해 중복 표기를 검사하며 미입력은 여러 행 허용한다.'
       security:
         - {session: [], csrf: []}
       requestBody:

@@ -38,7 +38,7 @@ export function ComparisonHome(props: ComparisonProps) {
   }
 
   function update(index: number, next: DraftSize) {
-    setDraft({ ...draft, rows: rows.map((row, i) => i === index ? next : row) })
+    setDraft({ ...draft, savedName: undefined, rows: rows.map((row, i) => i === index ? next : row) })
     setErrors(errors.map((error, i) => i === index ? {} : error))
     setMessage('')
   }
@@ -51,11 +51,14 @@ export function ComparisonHome(props: ComparisonProps) {
       return
     }
     const invalid = rows.map((): FieldErrors => ({}))
+    const labels = new Set<string>()
     const sizes = rows.map((row, i) => {
       const sizeLabel = row.sizeLabel.trim() || null
       if (sizeLabel && [...sizeLabel].length > 30) invalid[i].sizeLabel = '사이즈는 30자 이내로 입력해 주세요.'
-      if (draft.warnings && sizeLabel && rows.some((other, j) => j !== i && other.sizeLabel.trim() === sizeLabel)) {
-        invalid[i].sizeLabel = '같은 표기가 있어요. 기장 등으로 구분해 주세요.'
+      if (sizeLabel) {
+        const key = sizeLabel.toUpperCase()
+        if (labels.has(key)) invalid[i].sizeLabel = '같은 표기가 있어요. 기장 등으로 구분해 주세요.'
+        labels.add(key)
       }
       return { sizeLabel, measurements: parseMeasurements(row.values, invalid[i]) }
     })
@@ -118,7 +121,7 @@ export function ComparisonHome(props: ComparisonProps) {
                 </label>
                 {rows.length > 1 && <button type="button" className="shrink-0 cursor-pointer p-2 text-sm text-red-800"
                   onClick={() => {
-                    setDraft({ ...draft, rows: rows.filter((_, j) => i !== j) })
+                    setDraft({ ...draft, savedName: undefined, rows: rows.filter((_, j) => i !== j) })
                     setErrors(errors.filter((_, j) => i !== j))
                     setMessage('')
                   }}>삭제</button>}
@@ -134,7 +137,7 @@ export function ComparisonHome(props: ComparisonProps) {
           ))}
         </div>
         <button type="button" className="mt-4 w-full cursor-pointer rounded-xl border border-dashed border-primary py-3 font-bold text-primary"
-          onClick={() => setDraft({ ...draft, rows: [...rows, { sizeLabel: '', values: {} }] })}>＋ 사이즈 추가</button>
+          onClick={() => setDraft({ ...draft, savedName: undefined, rows: [...rows, { sizeLabel: '', values: {} }] })}>＋ 사이즈 추가</button>
         {draft.warnings && <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={checked} className="size-5" onChange={e => { setChecked(e.target.checked); setMessage('') }} />
           원본과 사이즈, 실측값, 단위(cm)와 단면 기준을 확인했어요.

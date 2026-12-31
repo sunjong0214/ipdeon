@@ -1,0 +1,84 @@
+package com.ipdeon.savedproduct.presentation;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.Part;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ipdeon.image.application.ImageValidator;
+import com.ipdeon.image.application.ImageValidator.Photo;
+import com.ipdeon.savedproduct.application.ProductService;
+import com.ipdeon.wardrobe.domain.Category;
+import com.ipdeon.wardrobe.domain.InvalidClothing;
+
+@RestController
+public class ProductController {
+    private static final String PATH = "/api/v1/saved-products";
+    private final ProductService products;
+
+    public ProductController(ProductService products) {
+        this.products = products;
+    }
+
+    @PostMapping(value = PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<SavedProduct> create(@AuthenticationPrincipal OAuth2User user,
+                                        @RequestBody ProductCreateRequest input) {
+        return save(user, input, null);
+    }
+
+    @PostMapping(value = PATH, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<SavedProduct> createWithPhoto(@AuthenticationPrincipal OAuth2User user,
+            @RequestPart("data") ProductCreateRequest input, @RequestPart("image") Part image,
+            HttpServletRequest request) throws IOException, ServletException {
+        if (request.getParts().size() != 2 || image.getSize() == 0) {
+            throw new InvalidClothing("image", "상품 정보와 사진 한 장을 함께 보내 주세요.");
+        }
+        if (image.getSize() > ImageValidator.MAX_BYTES) throw new ImageValidator.TooLarge();
+        try (var stream = image.getInputStream()) {
+            var photo = ImageValidator.validate(stream.readNBytes(ImageValidator.MAX_BYTES + 1), image.getContentType());
+            return save(user, input, photo);
+        }
+    }
+
+    private ResponseEntity<SavedProduct> save(OAuth2User user, ProductCreateRequest input, Photo photo) {
+        var product = input.toDomain();
+        var saved = products.create(user.getAttribute("memberId"), product, photo);
+        var path = PATH + "/" + saved.id();
+        var sizes = new ArrayList<Size>();
+        for (var size : product.sizes()) {
+            sizes.add(new Size(saved.sizeIds().get(sizes.size()), size.label(), size.measurements().values()));
+        }
+        return ResponseEntity.created(URI.create(path)).cacheControl(CacheControl.noStore()).body(
+                new SavedProduct(saved.id(), product.name(), product.category(), product.brand(), product.productUrl(),
+                        product.price(), photo == null ? null : path + "/image", sizes));
+    }
+
+    @GetMapping(PATH + "/{productId}/image")
+    ResponseEntity<byte[]> image(@AuthenticationPrincipal OAuth2User user, @PathVariable long productId) {
+        if (productId < 1) throw new InvalidClothing("productId", "상품 ID는 양수여야 해요.");
+        var photo = products.image(user.getAttribute("memberId"), productId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(photo.contentType())).body(photo.content());
+    }
+
+    record SavedProduct(long id, String name, Category category, String brand, String productUrl,
+                        Integer price, String imageUrl, List<Size> sizes) {}
+    record Size(long id, String sizeLabel, Map<String, BigDecimal> measurements) {}
+}

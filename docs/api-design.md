@@ -1,6 +1,6 @@
 # 입던 MVP API 설계
 
-[현재 와이어프레임](screen-flow.md#와이어프레임-살펴보기)과 [MVP 명세](wardrobe-mvp.md)를 기준으로 설계했다. [openapi.yaml](openapi.yaml)에 16개 API의 요청·응답 스키마와 예시를 담았다.
+[현재 와이어프레임](screen-flow.md#와이어프레임-살펴보기)과 [MVP 명세](wardrobe-mvp.md)를 기준으로 설계했다. [openapi.yaml](openapi.yaml)에 17개 API의 요청·응답 스키마와 예시를 담았다.
 
 **2026-12-22 설계 검토 완료.** 화면 9개에 필요한 API 경로와 성공 상태를 대조했다. [사이즈 표기 교환](#사이즈-표기-교환)은 허용하고, [이전 이미지 삭제 실패](#이전-이미지-삭제-실패)는 서버에서 재시도한다. [최종 검토 결과](#8-api-설계-최종-검토)에 구현 후 확인할 내용을 정리했다.
 
@@ -29,6 +29,7 @@ OpenAPI에서는 `servers[0].url`에 `/api/v1`을 두고 `paths`에는 `/clothes
 | 09 | `PATCH /clothes/{clothingId}` | 200 | 옷의 일부 정보와 실측 보완 |
 | 08 | `DELETE /clothes/{clothingId}` | 204 | 옷 논리 삭제와 사진 제거 |
 | 02 · 03 · 07 · 08 · 09 | `GET /clothes/{clothingId}/image` | 200 | 본인 옷 사진 파일. 02의 미리보기와 09의 기존 사진도 같은 경로 사용 |
+| 02 | `POST /size-charts/recognitions` | 200 | 비교할 상품의 사이즈표를 인식해 수정 가능한 초안 생성 |
 | 02 · 03 · 05 | `POST /comparisons` | 200 | 새 상품 비교, 기준 옷 추천, 저장한 상품 재비교 |
 | 04 | `GET /saved-products` | 200 | 저장 상품 목록과 사이즈 표기 |
 | 06 | `POST /saved-products` | 201 | 상품과 모든 입력 사이즈를 한 번에 저장 |
@@ -124,7 +125,7 @@ OpenAPI에서는 `servers[0].url`에 `/api/v1`을 두고 `paths`에는 `/clothes
 
 [사이즈표 인식](size-chart-recognition.md)은 별도 `POST /api/v1/size-charts/recognitions`에 세션과 CSRF 토큰을 사용한다. multipart로 `category`와 `image`를 보내면 `sizes`와 안내 문구 `warnings`를 반환한다. 각 사이즈의 `review`에는 미반영 원문을 담는다. 사용자가 확인한 `sizeLabel`과 `measurements`만 기존 비교 요청에 넣는다.
 
-현재 구현 범위는 직접 입력하거나 인식 후 확인한 상품의 자동 비교와 기준 옷 추천이다. 저장 상품 ID를 사용하는 요청은 상품 저장 기능과 함께 구현할 예정이다.
+현재 구현 범위는 직접 입력하거나 인식 후 확인한 상품의 자동 비교와 기준 옷 추천이다. 저장 상품 ID를 사용하는 요청은 재비교 단계에서 구현한다.
 
 하의 허리 단면은 `measurements`에서 일반 `waistWidthCm` 또는 밴딩 `waistMinCm`·`waistMaxCm` 두 값으로 받는다. PATCH는 생략과 삭제를 구분해 합친 뒤 검사한다. 예를 들어 일반에서 밴딩으로 바꿀 때는 `{"measurements":{"waistWidthCm":null,"waistMinCm":32,"waistMaxCm":45}}`를 보낸다.
 
@@ -225,6 +226,8 @@ OpenAPI에서는 `servers[0].url`에 `/api/v1`을 두고 `paths`에는 `/clothes
 요청 자체가 잘못된 경우에는 [기존 오류 규칙](#7-오류와-구현-전-확인-사항)을 적용한다. 직접 입력한 `sizes`가 빈 배열이면 400이고, 지정한 기준 옷을 찾을 수 없으면 404다.
 
 ## 4. 상품 저장과 구매 후 옷장 등록
+
+[상품 저장과 이미지 조회](save-compared-product.md)를 구현했다. 목록·상세·수정·삭제와 구매 후 등록은 후속 작업이다. 직접 입력과 인식 후 확인한 입력 모두 비교·저장에서 같은 표기 중복 규칙을 적용한다.
 
 06의 **상품 저장**은 `POST /saved-products`를 호출한다. 위 입력의 `category`와 `sizes` 전체에 `name`을 더해 보낸다. 기준 옷 ID와 결과 점수는 저장하지 않는다. 예를 들어 상품 21에 M과 L이 각각 101, 102로 등록된다. 이때 옷장에는 아무것도 추가되지 않는다.
 
