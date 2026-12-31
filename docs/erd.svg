@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1356" viewBox="0 0 1680 1356" role="img" aria-labelledby="title desc">
 <title id="title">입던 · MySQL 8.4 업무 ERD</title>
-<desc id="desc">회원은 옷, 상품, 이미지 삭제 대기 작업을 각각 여러 개 등록할 수 있고, 한 상품에는 여러 사이즈를 저장할 수 있다. 모든 외래 키는 ON DELETE RESTRICT를 사용한다.</desc>
+<desc id="desc">회원은 옷, 상품, 이미지 삭제 대기 작업을 각각 여러 개 등록할 수 있고, 한 상품에는 여러 사이즈를 저장할 수 있다. 옷과 상품 사이즈는 각각 여러 실측 행을 갖는다. 모든 외래 키는 ON DELETE RESTRICT를 사용한다.</desc>
 <rect x="0" y="0" width="1680" height="1356" rx="0" fill="#f4f7fa" stroke="none"/>
 <rect x="38" y="31" width="7" height="58" rx="3" fill="#006e68" stroke="none"/>
 <text x="63" y="59" font-family="Arial, sans-serif" font-size="36" font-weight="700" fill="#142b41">ipdeon</text>
 <text x="193" y="58" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#50647a">Database schema</text>
-<text x="64" y="86" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#50647a">MySQL 8.4    /    InnoDB    /    utf8mb4    /    V1 + V2</text>
-<text x="1196" y="54" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#006e68">5 TABLES     /     62 COLUMNS     /     4 RELATIONS</text>
+<text x="64" y="86" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#50647a">MySQL 8.4    /    InnoDB    /    utf8mb4    /    V4</text>
+<text x="1196" y="54" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#006e68">7 TABLES     /     58 COLUMNS     /     6 RELATIONS</text>
 <text x="1197" y="83" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#50647a">All foreign keys use ON DELETE RESTRICT</text>
 <g id="clothes" transform="translate(0,154)">
-<rect x="38" y="122" width="480" height="854" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
+<rect x="38" y="122" width="480" height="514" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
 <rect x="38" y="122" width="480" height="60" rx="14" fill="#164c6a" stroke="none"/>
 <rect x="38" y="166" width="480" height="16" rx="0" fill="#164c6a" stroke="none"/>
 <text x="56" y="160" font-family="Consolas, monospace" font-size="24" font-weight="700" fill="#ffffff">clothes</text>
-<text x="418" y="158" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#deecf6">23 fields</text>
+<text x="418" y="158" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#deecf6">13 fields</text>
 <rect x="39" y="182" width="478" height="34" rx="0" fill="#e9f1f9" stroke="none"/>
 <text x="50" y="204" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#124869">PK</text>
 <text x="92" y="204" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#142b41">id</text>
@@ -52,51 +52,16 @@
 <text x="92" y="510" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">dissatisfaction_reason</text>
 <text x="322" y="510" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(50)</text>
 <text x="443" y="510" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="92" y="544" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">length_cm</text>
-<text x="322" y="544" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="544" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<text x="92" y="544" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">created_at</text>
+<text x="322" y="544" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
+<text x="443" y="544" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
 <rect x="39" y="556" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="92" y="578" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">hem_width_cm</text>
-<text x="322" y="578" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="578" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="92" y="612" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">shoulder_width_cm</text>
-<text x="322" y="612" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="92" y="578" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">updated_at</text>
+<text x="322" y="578" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
+<text x="443" y="578" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
+<text x="92" y="612" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">deleted_at</text>
+<text x="322" y="612" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
 <text x="443" y="612" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="39" y="624" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="92" y="646" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">chest_width_cm</text>
-<text x="322" y="646" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="646" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="92" y="680" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">sleeve_length_cm</text>
-<text x="322" y="680" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="680" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="39" y="692" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="92" y="714" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">armhole_cm</text>
-<text x="322" y="714" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="714" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="92" y="748" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">waist_width_cm</text>
-<text x="322" y="748" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="748" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="39" y="760" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="92" y="782" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">hip_width_cm</text>
-<text x="322" y="782" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="782" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="92" y="816" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">thigh_width_cm</text>
-<text x="322" y="816" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="816" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="39" y="828" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="92" y="850" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">rise_cm</text>
-<text x="322" y="850" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="443" y="850" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="92" y="884" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">created_at</text>
-<text x="322" y="884" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
-<text x="443" y="884" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
-<rect x="39" y="896" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="92" y="918" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">updated_at</text>
-<text x="322" y="918" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
-<text x="443" y="918" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
-<text x="92" y="952" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">deleted_at</text>
-<text x="322" y="952" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
-<text x="443" y="952" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
 </g>
 <g id="members">
 <rect x="600" y="122" width="480" height="318" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
@@ -212,11 +177,11 @@
 <text x="1005" y="952" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
 </g>
 <g id="product_sizes" transform="translate(0,154)">
-<rect x="1162" y="122" width="480" height="692" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
+<rect x="1162" y="122" width="480" height="352" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
 <rect x="1162" y="122" width="480" height="60" rx="14" fill="#405079" stroke="none"/>
 <rect x="1162" y="166" width="480" height="16" rx="0" fill="#405079" stroke="none"/>
 <text x="1180" y="160" font-family="Consolas, monospace" font-size="24" font-weight="700" fill="#ffffff">product_sizes</text>
-<text x="1542" y="158" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#deecf6">16 fields</text>
+<text x="1542" y="158" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#deecf6">6 fields</text>
 <rect x="1163" y="182" width="478" height="34" rx="0" fill="#e9f1f9" stroke="none"/>
 <text x="1174" y="204" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#124869">PK</text>
 <text x="1216" y="204" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#142b41">id</text>
@@ -235,51 +200,16 @@
 <text x="1216" y="306" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#142b41">normalized_size_label</text>
 <text x="1446" y="306" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(30)</text>
 <text x="1567" y="306" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="1216" y="340" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">length_cm</text>
-<text x="1446" y="340" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="340" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<text x="1216" y="340" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">created_at</text>
+<text x="1446" y="340" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
+<text x="1567" y="340" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
 <rect x="1163" y="352" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="1216" y="374" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">hem_width_cm</text>
-<text x="1446" y="374" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="374" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="1216" y="408" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">shoulder_width_cm</text>
-<text x="1446" y="408" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="408" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="1163" y="420" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="1216" y="442" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">chest_width_cm</text>
-<text x="1446" y="442" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="442" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="1216" y="476" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">sleeve_length_cm</text>
-<text x="1446" y="476" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="476" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="1163" y="488" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="1216" y="510" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">armhole_cm</text>
-<text x="1446" y="510" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="510" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="1216" y="544" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">waist_width_cm</text>
-<text x="1446" y="544" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="544" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="1163" y="556" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="1216" y="578" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">hip_width_cm</text>
-<text x="1446" y="578" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="578" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="1216" y="612" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">thigh_width_cm</text>
-<text x="1446" y="612" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="612" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<rect x="1163" y="624" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="1216" y="646" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">rise_cm</text>
-<text x="1446" y="646" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
-<text x="1567" y="646" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
-<text x="1216" y="680" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">created_at</text>
-<text x="1446" y="680" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
-<text x="1567" y="680" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
-<rect x="1163" y="692" width="478" height="34" rx="0" fill="#f7f9fc" stroke="none"/>
-<text x="1216" y="714" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">updated_at</text>
-<text x="1446" y="714" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
-<text x="1567" y="714" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
-<path d="M1178 732h448" stroke="#dbe4ed" stroke-width="1.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1180" y="760" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#006e68">UNIQUE</text>
-<text x="1180" y="788" font-family="Consolas, monospace" font-size="15" font-weight="400" fill="#142b41">(saved_product_id, normalized_size_label)</text>
+<text x="1216" y="374" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">updated_at</text>
+<text x="1446" y="374" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DATETIME(6)</text>
+<text x="1567" y="374" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#193a55">NOT NULL</text>
+<path d="M1178 392h448" stroke="#dbe4ed" stroke-width="1.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1180" y="420" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#006e68">UNIQUE</text>
+<text x="1180" y="448" font-family="Consolas, monospace" font-size="15" font-weight="400" fill="#142b41">(saved_product_id, normalized_size_label)</text>
 </g>
 <path d="M600 199H560V949H600" stroke="#007f77" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M560 387H518" stroke="#007f77" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
@@ -299,7 +229,96 @@
 <circle cx="1162" cy="387" r="4.5" fill="#007f77"/>
 <text x="1091" y="905" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#006e68">1</text>
 <text x="1130" y="377" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#006e68">0..*</text>
-<g transform="translate(0,154)">
+<g id="clothing_measurements" transform="translate(38,866)">
+<rect width="480" height="404" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
+<rect width="480" height="60" rx="14" fill="#164c6a"/>
+<rect y="45" width="480" height="15" fill="#164c6a"/>
+<text x="18" y="38" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#ffffff">clothing_measurements</text>
+<text x="389" y="37" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff">8 fields</text>
+<rect x="1" y="60" width="478" height="34" fill="#e9f1f9"/>
+<text x="12" y="82" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#006e68">PK</text>
+<text x="54" y="82" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">id</text>
+<text x="284" y="82" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">BIGINT</text>
+<text x="405" y="82" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<rect x="1" y="94" width="478" height="34" fill="#daf4ee"/>
+<text x="12" y="116" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#006e68">FK</text>
+<text x="54" y="116" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">clothing_id</text>
+<text x="284" y="116" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">BIGINT</text>
+<text x="405" y="116" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<text x="54" y="150" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">part</text>
+<text x="284" y="150" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(32)</text>
+<text x="405" y="150" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<rect x="1" y="162" width="478" height="34" fill="#f7f9fc"/>
+<text x="54" y="184" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">method</text>
+<text x="284" y="184" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(20)</text>
+<text x="405" y="184" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<text x="54" y="218" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">measurement_condition</text>
+<text x="284" y="218" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(32)</text>
+<text x="405" y="218" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<rect x="1" y="230" width="478" height="34" fill="#f7f9fc"/>
+<text x="54" y="252" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">value_cm</text>
+<text x="284" y="252" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="405" y="252" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<text x="54" y="286" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">min_cm</text>
+<text x="284" y="286" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="405" y="286" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<rect x="1" y="298" width="478" height="34" fill="#f7f9fc"/>
+<text x="54" y="320" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">max_cm</text>
+<text x="284" y="320" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="405" y="320" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<path d="M16 338h448" stroke="#dbe4ed"/>
+<text x="18" y="363" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#164c6a">UNIQUE</text>
+<text x="18" y="386" font-family="Consolas, monospace" font-size="13" font-weight="400" fill="#25394a">(clothing_id, part, method, measurement_condition)</text>
+</g>
+<g id="product_size_measurements" transform="translate(1162,706)">
+<rect width="480" height="404" rx="14" fill="#ffffff" stroke="#c9d7e4"/>
+<rect width="480" height="60" rx="14" fill="#405079"/>
+<rect y="45" width="480" height="15" fill="#405079"/>
+<text x="18" y="38" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#ffffff">product_size_measurements</text>
+<text x="389" y="37" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff">8 fields</text>
+<rect x="1" y="60" width="478" height="34" fill="#e9f1f9"/>
+<text x="12" y="82" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#006e68">PK</text>
+<text x="54" y="82" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">id</text>
+<text x="284" y="82" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">BIGINT</text>
+<text x="405" y="82" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<rect x="1" y="94" width="478" height="34" fill="#daf4ee"/>
+<text x="12" y="116" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#006e68">FK</text>
+<text x="54" y="116" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">product_size_id</text>
+<text x="284" y="116" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">BIGINT</text>
+<text x="405" y="116" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<text x="54" y="150" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">part</text>
+<text x="284" y="150" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(32)</text>
+<text x="405" y="150" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<rect x="1" y="162" width="478" height="34" fill="#f7f9fc"/>
+<text x="54" y="184" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">method</text>
+<text x="284" y="184" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(20)</text>
+<text x="405" y="184" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<text x="54" y="218" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">measurement_condition</text>
+<text x="284" y="218" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">VARCHAR(32)</text>
+<text x="405" y="218" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NOT NULL</text>
+<rect x="1" y="230" width="478" height="34" fill="#f7f9fc"/>
+<text x="54" y="252" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">value_cm</text>
+<text x="284" y="252" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="405" y="252" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<text x="54" y="286" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">min_cm</text>
+<text x="284" y="286" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="405" y="286" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<rect x="1" y="298" width="478" height="34" fill="#f7f9fc"/>
+<text x="54" y="320" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#25394a">max_cm</text>
+<text x="284" y="320" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#50647a">DECIMAL(4,1)</text>
+<text x="405" y="320" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#64778a">NULL</text>
+<path d="M16 338h448" stroke="#dbe4ed"/>
+<text x="18" y="363" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#405079">UNIQUE</text>
+<text x="18" y="386" font-family="Consolas, monospace" font-size="13" font-weight="400" fill="#25394a">(product_size_id, part, method, measurement_condition)</text>
+</g>
+<g fill="#007f77" font-family="Arial, sans-serif" font-weight="700" font-size="14">
+<path d="M278 790V866 M1402 628V706" stroke="#007f77" stroke-width="2.5" fill="none"/>
+<circle cx="278" cy="790" r="4.5"/><circle cx="278" cy="866" r="4.5"/>
+<circle cx="1402" cy="628" r="4.5"/><circle cx="1402" cy="706" r="4.5"/>
+<text x="290" y="808">1</text><text x="290" y="854">0..*</text>
+<text x="1414" y="646">1</text><text x="1414" y="694">0..*</text>
+</g>
+<g transform="translate(0,292)">
 <rect x="1162" y="850" width="480" height="126" rx="12" fill="#e6edf5" stroke="none"/>
 <text x="1182" y="879" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#124869">PK</text>
 <text x="1230" y="879" font-family="Consolas, monospace" font-size="15" font-weight="400" fill="#142b41">AUTO_INCREMENT</text>

@@ -1,15 +1,18 @@
 package com.ipdeon.wardrobe.infrastructure;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -48,8 +51,8 @@ class ClothingEntity extends BaseTimeEntity implements LockedClothing {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private DissatisfactionReason dissatisfactionReason;
 
-    @Embedded
-    private MeasurementEmbeddable measurements;
+    @OneToMany(mappedBy = "clothing", cascade = CascadeType.PERSIST, orphanRemoval = true)
+    private List<ClothingMeasurementEntity> measurements = new ArrayList<>();
 
     protected ClothingEntity() {
     }
@@ -62,6 +65,7 @@ class ClothingEntity extends BaseTimeEntity implements LockedClothing {
 
     @Override
     public void apply(Clothing clothing) {
+        boolean categoryChanged = category != null && category != clothing.category();
         name = clothing.name();
         category = clothing.category();
         brand = clothing.brand();
@@ -69,7 +73,10 @@ class ClothingEntity extends BaseTimeEntity implements LockedClothing {
         productUrl = clothing.productUrl();
         fitStatus = clothing.fitStatus();
         dissatisfactionReason = clothing.dissatisfactionReason();
-        measurements = MeasurementMapper.toEntity(clothing.measurements());
+        if (MeasurementMapper.sync(this, measurements, clothing.measurements(), categoryChanged) && id != null) {
+            // Child-only writes must also move the parent in the updated-at ordering.
+            markUpdated();
+        }
     }
 
     @Override

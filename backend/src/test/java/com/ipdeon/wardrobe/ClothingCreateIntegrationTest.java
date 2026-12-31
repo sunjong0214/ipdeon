@@ -72,6 +72,24 @@ class ClothingCreateIntegrationTest extends MySqlTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"TOP", "BOTTOM"})
+    void restoresAllSixPartsFromStorage(String category, @Autowired jakarta.persistence.EntityManager em) throws Exception {
+        String parts = category.equals("TOP")
+                ? "\"shoulderWidthCm\":45,\"chestWidthCm\":54.5,\"sleeveLengthCm\":60,\"armholeCm\":22"
+                : "\"waistWidthCm\":39,\"hipWidthCm\":52,\"thighWidthCm\":31,\"riseCm\":28";
+        String measurements = "{\"lengthCm\":70,\"hemWidthCm\":50," + parts + "}";
+        create("""
+                {"name":"옷","category":"%s","measurements":%s}
+                """.formatted(category, measurements)).andExpect(status().isCreated());
+        em.flush();
+        em.clear();
+        long id = jdbc.queryForObject("SELECT id FROM clothes WHERE member_id=?", Long.class, member);
+        mvc.perform(get(PATH + "/" + id).with(as(member))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.measurements.length()").value(6))
+                .andExpect(content().json("{\"measurements\":" + measurements + "}"));
+    }
+
     private void assertNoRows() {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM clothes WHERE member_id IN (?, ?)",
                 Integer.class, member, other)).isZero();

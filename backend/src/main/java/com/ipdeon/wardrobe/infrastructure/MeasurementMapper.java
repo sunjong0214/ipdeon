@@ -1,34 +1,83 @@
 package com.ipdeon.wardrobe.infrastructure;
 
-import java.util.Map;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
 
-import com.ipdeon.wardrobe.domain.BottomMeasurement;
 import com.ipdeon.wardrobe.domain.Category;
 import com.ipdeon.wardrobe.domain.Measurement;
-import com.ipdeon.wardrobe.domain.TopMeasurement;
 
 final class MeasurementMapper {
     private MeasurementMapper() {
     }
 
-    static MeasurementEmbeddable toEntity(Measurement measurement) {
-        return switch (measurement) {
-            case TopMeasurement m -> new MeasurementEmbeddable(m.lengthCm(), m.hemWidthCm(),
-                    m.shoulderWidthCm(), m.chestWidthCm(), m.sleeveLengthCm(), m.armholeCm(),
-                    null, null, null, null);
-            case BottomMeasurement m -> new MeasurementEmbeddable(m.lengthCm(), m.hemWidthCm(),
-                    null, null, null, null, m.waistWidthCm(), m.hipWidthCm(), m.thighWidthCm(), m.riseCm());
-        };
+    // Only default single values are exposed by the current API.
+    private enum Part {
+        LENGTH("lengthCm", "LENGTH", null),
+        HEM("hemWidthCm", "FLAT", null),
+        SHOULDER("shoulderWidthCm", "WIDTH", Category.TOP),
+        CHEST("chestWidthCm", "FLAT", Category.TOP),
+        SLEEVE("sleeveLengthCm", "LENGTH", Category.TOP),
+        ARMHOLE("armholeCm", "LENGTH", Category.TOP),
+        WAIST("waistWidthCm", "FLAT", Category.BOTTOM),
+        HIP("hipWidthCm", "FLAT", Category.BOTTOM),
+        THIGH("thighWidthCm", "FLAT", Category.BOTTOM),
+        RISE("riseCm", "LENGTH", Category.BOTTOM);
+
+        final String field;
+        final String method;
+        final Category category;
+
+        Part(String field, String method, Category category) {
+            this.field = field;
+            this.method = method;
+            this.category = category;
+        }
+
+        boolean appliesTo(Category category) {
+            return this.category == null || this.category == category;
+        }
+
+        boolean matches(ClothingMeasurementEntity row) {
+            return row.isDefaultValue(name(), method);
+        }
+
+        ClothingMeasurementEntity find(List<ClothingMeasurementEntity> rows) {
+            for (var row : rows) {
+                if (matches(row)) return row;
+            }
+            return null;
+        }
     }
 
-    static Measurement toDomain(Category category, MeasurementEmbeddable m) {
-        // 모든 컬럼이 NULL이면 Hibernate가 임베디드 값 자체를 null로 복원할 수 있다.
-        if (m == null) return Measurement.from(category, Map.of());
-        return switch (category) {
-            case TOP -> new TopMeasurement(m.lengthCm(), m.hemWidthCm(), m.shoulderWidthCm(),
-                    m.chestWidthCm(), m.sleeveLengthCm(), m.armholeCm());
-            case BOTTOM -> new BottomMeasurement(m.lengthCm(), m.hemWidthCm(), m.waistWidthCm(),
-                    m.hipWidthCm(), m.thighWidthCm(), m.riseCm());
-        };
+    static Measurement toDomain(Category category, List<ClothingMeasurementEntity> rows) {
+        var values = new HashMap<String, BigDecimal>();
+        for (var part : Part.values()) {
+            if (!part.appliesTo(category)) continue;
+            var row = part.find(rows);
+            if (row != null) values.put(part.field, row.valueCm());
+        }
+        return Measurement.from(category, values);
+    }
+
+    static boolean sync(ClothingEntity owner, List<ClothingMeasurementEntity> rows,
+                        Measurement next, boolean categoryChanged) {
+        var values = next.values();
+        // Shared rows are reconciled below, avoiding a delete/insert collision on the unique key.
+        boolean changed = categoryChanged && rows.removeIf(row -> !Part.LENGTH.matches(row) && !Part.HEM.matches(row));
+        for (var part : Part.values()) {
+            if (!part.appliesTo(next.category())) continue;
+            var row = part.find(rows);
+            var value = values.get(part.field);
+            if (value == null) {
+                if (row != null) changed |= rows.remove(row);
+            } else if (row == null) {
+                rows.add(new ClothingMeasurementEntity(owner, part.name(), part.method, value));
+                changed = true;
+            } else {
+                changed |= row.changeTo(value);
+            }
+        }
+        return changed;
     }
 }
