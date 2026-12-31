@@ -11,7 +11,7 @@ final class MeasurementMapper {
     private MeasurementMapper() {
     }
 
-    // Only default single values are exposed by the current API.
+    // Single values use the default measurement condition.
     private enum Part {
         LENGTH("lengthCm", "LENGTH", null),
         HEM("hemWidthCm", "FLAT", null),
@@ -57,6 +57,12 @@ final class MeasurementMapper {
             var row = part.find(rows);
             if (row != null) values.put(part.field, row.valueCm());
         }
+        if (category == Category.BOTTOM) {
+            rows.stream().filter(ClothingMeasurementEntity::isElasticWaist).findFirst().ifPresent(row -> {
+                values.put("waistMinCm", row.minCm());
+                values.put("waistMaxCm", row.maxCm());
+            });
+        }
         return Measurement.from(category, values);
     }
 
@@ -76,6 +82,19 @@ final class MeasurementMapper {
                 changed = true;
             } else {
                 changed |= row.changeTo(value);
+            }
+        }
+        if (next.category() == Category.BOTTOM) {
+            var band = rows.stream().filter(ClothingMeasurementEntity::isElasticWaist).findFirst().orElse(null);
+            var min = values.get("waistMinCm");
+            var max = values.get("waistMaxCm");
+            if (min == null) {
+                if (band != null) changed |= rows.remove(band);
+            } else if (band == null) {
+                rows.add(ClothingMeasurementEntity.elasticWaist(owner, min, max));
+                changed = true;
+            } else {
+                changed |= band.changeRange(min, max);
             }
         }
         return changed;

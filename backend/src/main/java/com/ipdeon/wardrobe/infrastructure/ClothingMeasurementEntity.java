@@ -29,6 +29,10 @@ class ClothingMeasurementEntity {
 
     @Column(precision = 4, scale = 1)
     private BigDecimal valueCm;
+    @Column(precision = 4, scale = 1)
+    private BigDecimal minCm;
+    @Column(precision = 4, scale = 1)
+    private BigDecimal maxCm;
 
     protected ClothingMeasurementEntity() {
     }
@@ -48,6 +52,29 @@ class ClothingMeasurementEntity {
 
     BigDecimal valueCm() {
         return valueCm;
+    }
+
+    static ClothingMeasurementEntity elasticWaist(ClothingEntity owner, BigDecimal min, BigDecimal max) {
+        var row = new ClothingMeasurementEntity(owner, "WAIST", "FLAT", null);
+        row.measurementCondition = "ELASTIC";
+        row.minCm = min;
+        row.maxCm = max;
+        return row;
+    }
+
+    boolean isElasticWaist() {
+        return "WAIST".equals(part) && "FLAT".equals(method) && "ELASTIC".equals(measurementCondition)
+                && minCm != null && maxCm != null;
+    }
+
+    BigDecimal minCm() { return minCm; }
+    BigDecimal maxCm() { return maxCm; }
+
+    boolean changeRange(BigDecimal min, BigDecimal max) {
+        if (minCm.compareTo(min) == 0 && maxCm.compareTo(max) == 0) return false;
+        minCm = min;
+        maxCm = max;
+        return true;
     }
 
     boolean changeTo(BigDecimal value) {

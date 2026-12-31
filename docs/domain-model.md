@@ -185,7 +185,7 @@ MVP에서는 휴지통과 사용자 복구 기능을 제공하지 않는다. 보
 
 ### 실측 저장 방식(확정)
 
-옷은 `clothing_measurements`, 상품 사이즈는 `product_size_measurements`에 실측을 저장한다. 부모 ID와 `part`, `method`, `measurement_condition` 조합에 유일 제약을 둔다. 미입력 부위는 행을 만들지 않는다. 현재 옷장 API는 `DEFAULT` 조건의 단일값만 읽고 쓴다. 상품 사이즈는 스키마와 기존 데이터 이전만 적용했다.
+옷은 `clothing_measurements`, 상품 사이즈는 `product_size_measurements`에 실측을 저장한다. 부모 ID와 `part`, `method`, `measurement_condition` 조합에 유일 제약을 둔다. 미입력 부위는 행을 만들지 않는다. 옷장 API는 `DEFAULT` 조건의 단일값과 `WAIST`·`FLAT`·`ELASTIC` 조건의 밴딩 허리 범위를 다룬다. 일반 허리와 밴딩은 한 벌에 한 가지만 허용한다. 상품 사이즈는 스키마와 기존 데이터 이전만 적용했다.
 
 | 부위 코드 | 측정 방식 |
 | --- | --- |
@@ -193,7 +193,7 @@ MVP에서는 휴지통과 사용자 복구 기능을 제공하지 않는다. 보
 | SHOULDER | WIDTH |
 | HEM, CHEST, WAIST, HIP, THIGH | FLAT |
 
-cm 단위로 MySQL `DECIMAL(4,1)`과 Java `BigDecimal`을 사용한다. 단일값은 `value_cm`만 채우고 범위는 `min_cm`과 `max_cm`을 함께 채운다. [이전 순서와 검증](measurement-migration.md)을 참고한다.
+cm 단위로 MySQL `DECIMAL(4,1)`과 Java `BigDecimal`을 사용한다. 단일값은 `value_cm`만 채우고 범위는 `min_cm`과 `max_cm`을 함께 채운다. [이전 순서와 검증](measurement-migration.md)과 [범위 비교 설계](size-chart-model.md)를 참고한다.
 
 **실측 입력 정책(확정)** — 값이 있으면 0.1cm 이상 300.0cm 이하, 소수점 첫째 자리까지 허용한다. `DECIMAL(4,1)`만으로는 이 범위를 보장할 수 없으므로 비교하거나 저장하기 전에 원래 입력값의 범위와 자릿수를 검증한다. [MVP의 실측 입력 검증](wardrobe-mvp.md#실측-입력-검증)에 경계값과 기대 결과를 정리했다.
 

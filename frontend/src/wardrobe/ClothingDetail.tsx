@@ -1,7 +1,7 @@
 import { fits, reasons } from './clothes'
 import { ClothingPhoto } from './ClothingPhoto'
 import { DeleteClothingDialog, type DeleteProps } from './DeleteClothingDialog'
-import { parts } from './MeasurementFields'
+import { parts, valueText } from './measurements'
 
 type Props = DeleteProps & { message: string, onBack: () => void, onEdit: () => void }
 
@@ -41,7 +41,7 @@ export function ClothingDetail({ message, onBack, onEdit, ...actions }: Props) {
         {Object.entries(parts[item.category]).map(([key, label]) => (
           <div key={key} className="rounded-xl bg-background p-3">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-1 font-semibold">{item.measurements[key] == null ? '미입력' : `${item.measurements[key]} cm`}</dd>
+            <dd className="mt-1 font-semibold">{valueText(item.measurements, key)}</dd>
           </div>
         ))}
       </dl>

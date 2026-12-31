@@ -25,7 +25,8 @@ public sealed interface Measurement permits TopMeasurement, BottomMeasurement {
             case TOP -> new TopMeasurement(length, hem, values.get("shoulderWidthCm"), values.get("chestWidthCm"),
                     values.get("sleeveLengthCm"), values.get("armholeCm"));
             case BOTTOM -> new BottomMeasurement(length, hem, values.get("waistWidthCm"), values.get("hipWidthCm"),
-                    values.get("thighWidthCm"), values.get("riseCm"));
+                    values.get("thighWidthCm"), values.get("riseCm"),
+                    values.get("waistMinCm"), values.get("waistMaxCm"));
         };
     }
 }

@@ -27,6 +27,10 @@ class MeasurementPatchRequest {
     @JsonDeserialize(contentUsing = Centimeters.class)
     public JsonNullable<BigDecimal> waistWidthCm = JsonNullable.undefined();
     @JsonDeserialize(contentUsing = Centimeters.class)
+    public JsonNullable<BigDecimal> waistMinCm = JsonNullable.undefined();
+    @JsonDeserialize(contentUsing = Centimeters.class)
+    public JsonNullable<BigDecimal> waistMaxCm = JsonNullable.undefined();
+    @JsonDeserialize(contentUsing = Centimeters.class)
     public JsonNullable<BigDecimal> hipWidthCm = JsonNullable.undefined();
     @JsonDeserialize(contentUsing = Centimeters.class)
     public JsonNullable<BigDecimal> thighWidthCm = JsonNullable.undefined();
@@ -47,6 +51,8 @@ class MeasurementPatchRequest {
         if (sleeveLengthCm.isPresent()) changes.put("sleeveLengthCm", sleeveLengthCm.get());
         if (armholeCm.isPresent()) changes.put("armholeCm", armholeCm.get());
         if (waistWidthCm.isPresent()) changes.put("waistWidthCm", waistWidthCm.get());
+        if (waistMinCm.isPresent()) changes.put("waistMinCm", waistMinCm.get());
+        if (waistMaxCm.isPresent()) changes.put("waistMaxCm", waistMaxCm.get());
         if (hipWidthCm.isPresent()) changes.put("hipWidthCm", hipWidthCm.get());
         if (thighWidthCm.isPresent()) changes.put("thighWidthCm", thighWidthCm.get());
         if (riseCm.isPresent()) changes.put("riseCm", riseCm.get());
