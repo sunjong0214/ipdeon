@@ -244,13 +244,84 @@ paths:
         '401': {$ref: '#/components/responses/LoginRequired'}
         '404': {$ref: '#/components/responses/Missing'}
         '500': {$ref: '#/components/responses/Failure'}
+  /size-charts/recognitions:
+    post:
+      tags: ['사이즈 비교']
+      operationId: recognizeSizeChart
+      summary: '사이즈표 이미지 한 장으로 수정 가능한 비교 초안 생성'
+      description: >-
+        선택한 표를 Google Gemini로 보낸다. 미해결 항목은 텍스트로 한 번 더 질문할 수 있다.
+        한국 시간 기준 회원별 하루 20장이다. 서버 재시작 시 초기화된다.
+        원본과 결과를 저장하지 않는다. 사용자 확인 후 별도로 비교를 요청한다.
+      security:
+        - {session: [], csrf: []}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [category, image]
+              properties:
+                category: {$ref: '#/components/schemas/Category'}
+                image: {type: string, format: binary, description: '최대 5MiB, 가로 800px 미만이면 경고'}
+            encoding:
+              image: {contentType: 'image/jpeg, image/png, image/webp'}
+      responses:
+        '200':
+          description: '비교 입력 후보. review는 자동 입력에서 제외한 원문이다.'
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sizes, warnings]
+                properties:
+                  warnings: {type: array, items: {type: string}}
+                  sizes:
+                    type: array
+                    minItems: 1
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [sizeLabel, measurements, review]
+                      properties:
+                        sizeLabel: {type: string}
+                        measurements: {$ref: '#/components/schemas/Measurements'}
+                        review: {type: array, items: {type: string}}
+        '400': {$ref: '#/components/responses/BadInput'}
+        '401': {$ref: '#/components/responses/LoginRequired'}
+        '403': {$ref: '#/components/responses/BadCsrf'}
+        '413': {$ref: '#/components/responses/ImageTooLarge'}
+        '415': {$ref: '#/components/responses/Unsupported'}
+        '429':
+          description: '오늘의 20장 한도 도달'
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '502':
+          description: '차단되거나 읽을 수 없는 인식 결과'
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '503':
+          description: '인식 서비스 사용 불가'
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '504':
+          description: '인식 시간 초과'
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
   /comparisons:
     post:
       tags: ['사이즈 비교']
       operationId: compareSizes
       summary: '새 상품과 저장 상품의 자동 비교 또는 기준 옷 추천'
       description: >-
-        현재 구현은 직접 입력한 category와 sizes를 지원하며 savedProductId 요청은 후속 설계다. 두 방식을 섞으면 400을 반환한다.
+        현재 구현은 직접 입력하거나 인식 후 확인한 category와 sizes를 지원하며 savedProductId 요청은 후속 설계다. 두 방식을 섞으면 400을 반환한다.
         두 방식 모두 referenceClothingId를 생략하면 자동 비교하고 지정하면 해당 옷을 기준으로 추천한다.
         지정한 savedProductId와 referenceClothingId 중 하나라도 본인의 활성 항목에서 찾을 수 없으면 404를 반환한다.
         상품이나 결과를 저장하지 않는다. 공통 실측이 없는 쌍은 계산하지 않는다. 비교 가능한 다른 사이즈는 정상 반환한다.
@@ -840,7 +911,7 @@ components:
       oneOf:
         - {$ref: '#/components/schemas/DraftComparison'}
         - {$ref: '#/components/schemas/SavedComparison'}
-      description: '현재 구현은 직접 입력한 상품만 지원한다. 저장 상품 ID 방식은 후속 설계다. referenceClothingId를 생략하면 자동 비교한다.'
+      description: '현재 구현은 직접 입력하거나 인식 후 확인한 상품을 지원한다. 저장 상품 ID 방식은 후속 설계다. referenceClothingId를 생략하면 자동 비교한다.'
     DraftComparison:
       type: object
       dependentSchemas:

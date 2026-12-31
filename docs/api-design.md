@@ -122,7 +122,9 @@ OpenAPI에서는 `servers[0].url`에 `/api/v1`을 두고 `paths`에는 `/clothes
 
 ## 3. 자동 비교와 기준 옷 추천
 
-현재 구현 범위는 직접 입력한 상품의 자동 비교와 기준 옷 추천이다. 저장 상품 ID를 사용하는 요청은 상품 저장 기능과 함께 구현할 예정이다.
+[사이즈표 인식](size-chart-recognition.md)은 별도 `POST /api/v1/size-charts/recognitions`에 세션과 CSRF 토큰을 사용한다. multipart로 `category`와 `image`를 보내면 `sizes`와 안내 문구 `warnings`를 반환한다. 각 사이즈의 `review`에는 미반영 원문을 담는다. 사용자가 확인한 `sizeLabel`과 `measurements`만 기존 비교 요청에 넣는다.
+
+현재 구현 범위는 직접 입력하거나 인식 후 확인한 상품의 자동 비교와 기준 옷 추천이다. 저장 상품 ID를 사용하는 요청은 상품 저장 기능과 함께 구현할 예정이다.
 
 하의 허리 단면은 `measurements`에서 일반 `waistWidthCm` 또는 밴딩 `waistMinCm`·`waistMaxCm` 두 값으로 받는다. PATCH는 생략과 삭제를 구분해 합친 뒤 검사한다. 예를 들어 일반에서 밴딩으로 바꿀 때는 `{"measurements":{"waistWidthCm":null,"waistMinCm":32,"waistMaxCm":45}}`를 보낸다.
 
@@ -401,6 +403,10 @@ MVP에서는 옷이나 저장 상품을 등록(POST)·수정(PATCH)할 때 사�
 | 409 | `SIZE_LABEL_CONFLICT` | 기존 값을 덮어쓰지 않는다. 사전 검사를 통과한 동시 요청의 유일 키 충돌도 같은 방식으로 처리한다. |
 | 413 | `IMAGE_TOO_LARGE` | 5MB 이하의 사진을 선택하도록 안내한다. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | 요청 형식을 확인한다. 사진 형식이 원인이면 JPEG, PNG, WebP를 안내한다. |
+| 429 | `RECOGNITION_LIMIT` | 하루 20장 제한과 한국 시간 자정 초기화를 안내한다. |
+| 502 | `INVALID_SIZE_CHART` | 입력을 유지하고 표 영역만 잘라 다시 시도하도록 안내한다. |
+| 503 | `RECOGNITION_UNAVAILABLE` | 인식 서비스나 키를 사용할 수 없을 때 직접 입력을 안내한다. |
+| 504 | `RECOGNITION_TIMEOUT` | 인식 시간 초과를 알리고 기존 입력을 유지한다. |
 | 500 | `INTERNAL_ERROR` | 내부 오류를 노출하지 않는다. 첫 화면과 로그인 복귀 시에는 [세션 확인 규칙](#첫-화면과-로그인-복귀-시-세션-확인)을 따른다. 저장 중 오류라면 입력을 유지하고 저장 여부를 확인한 뒤 재시도한다. |
 
 **재비교 중 404 처리** — `savedProductId`와 `referenceClothingId`를 함께 보냈다면 공통 404만으로 어느 대상이 사라졌는지 알 수 없다. 저장 상품을 다시 조회해 상품도 404면 04로 돌아간다. 상품이 남아 있고 기준 옷만 사라졌다면 기준을 해제하고 자동 비교한다. 직접 입력한 상품이라면 입력값을 유지한다. 같은 요청을 반복 전송하지 않는다.
