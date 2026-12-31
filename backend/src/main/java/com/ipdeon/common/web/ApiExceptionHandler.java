@@ -17,21 +17,35 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import tools.jackson.core.JacksonException;
 
 import com.ipdeon.comparison.presentation.ComparisonController;
+import com.ipdeon.savedproduct.application.ProductService;
+import com.ipdeon.savedproduct.domain.ProductSize;
+import com.ipdeon.savedproduct.presentation.ProductController;
 import com.ipdeon.wardrobe.domain.ClothingNotFound;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
 import com.ipdeon.wardrobe.presentation.ClothingController;
 
-@RestControllerAdvice(assignableTypes = {ClothingController.class, ComparisonController.class})
+@RestControllerAdvice(assignableTypes = {ClothingController.class, ComparisonController.class, ProductController.class})
 class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
-    @ExceptionHandler(ClothingNotFound.class)
+    @ExceptionHandler(ProductSize.Conflict.class)
+    ProblemDetail duplicate(ProductSize.Conflict conflict) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "기존 사이즈의 실측을 수정해 주세요.");
+        problem.setType(URI.create("/problems/size-label-conflict"));
+        problem.setTitle("상품 사이즈 중복");
+        problem.setProperty("code", "SIZE_LABEL_CONFLICT");
+        problem.setProperty("errors", List.of(Map.of("field", conflict.field(), "message", "같은 상품에 이미 있는 사이즈예요.")));
+        return problem;
+    }
+
+    @ExceptionHandler({ClothingNotFound.class, ProductService.NotFound.class})
     ProblemDetail notFound(jakarta.servlet.http.HttpServletRequest request) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "대상을 찾을 수 없어요.");
         problem.setType(URI.create("/problems/not-found"));
         problem.setTitle("대상 없음");
-        problem.setInstance(URI.create(request.getRequestURI().equals("/api/v1/comparisons")
-                ? "/api/v1/comparisons" : "/api/v1/clothes"));
+        String path = request.getRequestURI();
+        problem.setInstance(URI.create(path.startsWith("/api/v1/saved-products/") ? "/api/v1/saved-products"
+                : path.equals("/api/v1/comparisons") ? "/api/v1/comparisons" : "/api/v1/clothes"));
         problem.setProperty("code", "NOT_FOUND");
         problem.setProperty("errors", List.of());
         return problem;
@@ -75,7 +89,7 @@ class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ProblemDetail internalError(Exception exception) {
-        log.error("옷장 요청 처리 실패 cause={}", exception.getClass().getName());
+        log.error("API 요청 처리 실패 cause={}", exception.getClass().getName());
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "처리할 수 없어요. 잠시 후 다시 시도해 주세요.");
         problem.setType(URI.create("/problems/internal-error"));
         problem.setTitle("서버 내부 오류");

@@ -7,7 +7,7 @@ import java.util.List;
 import com.ipdeon.wardrobe.domain.Category;
 import com.ipdeon.wardrobe.domain.Measurement;
 
-final class MeasurementMapper {
+public final class MeasurementMapper {
     private MeasurementMapper() {
     }
 
@@ -48,6 +48,22 @@ final class MeasurementMapper {
             }
             return null;
         }
+    }
+
+    public record Row(String part, String method, String condition, BigDecimal value, BigDecimal min, BigDecimal max) {}
+
+    public static List<Row> rows(Measurement measurement) {
+        var result = new java.util.ArrayList<Row>();
+        var values = measurement.values();
+        for (var part : Part.values()) {
+            var value = values.get(part.field);
+            if (value != null) result.add(new Row(part.name(), part.method, "DEFAULT", value, null, null));
+        }
+        if (values.containsKey("waistMinCm")) {
+            result.add(new Row(Part.WAIST.name(), Part.WAIST.method, "ELASTIC", null,
+                    values.get("waistMinCm"), values.get("waistMaxCm")));
+        }
+        return result;
     }
 
     static Measurement toDomain(Category category, List<ClothingMeasurementEntity> rows) {

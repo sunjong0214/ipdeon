@@ -43,6 +43,6 @@ class UploadExceptionHandler {
 
     @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
     ProblemDetail invalidParts() {
-        return ApiExceptionHandler.invalidInput("image", "옷 정보와 사진 한 장을 함께 보내 주세요.");
+        return ApiExceptionHandler.invalidInput("image", "정보와 사진 한 장을 함께 보내 주세요.");
     }
 }

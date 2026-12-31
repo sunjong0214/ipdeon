@@ -16,7 +16,7 @@ import com.ipdeon.wardrobe.application.ClothingQueryService;
 import com.ipdeon.wardrobe.application.ClothingSummary;
 import com.ipdeon.wardrobe.domain.Category;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
-import com.ipdeon.wardrobe.domain.Measurement;
+import com.ipdeon.savedproduct.domain.ProductSize;
 
 @Service
 public class ComparisonService {
@@ -26,7 +26,6 @@ public class ComparisonService {
         this.clothes = clothes;
     }
 
-    public record Size(String label, Measurement measurements) {}
     public enum Mode { AUTO, REFERENCE }
     public enum Status { NO_INPUT, NO_CLOTHES, NO_COMMON_MEASUREMENTS, RANGE_ONLY, MATCHED }
     public record Comparison(Category category, Mode mode, List<SizeResult> results, List<Integer> recommendedIndexes) {}
@@ -46,7 +45,8 @@ public class ComparisonService {
     private record RankedSize(int index, MeasurementComparator.Result result) {}
 
     @Transactional(readOnly = true)
-    public Comparison compare(long memberId, Category category, List<Size> sizes, Long referenceId) {
+    public Comparison compare(long memberId, Category category, List<ProductSize> sizes, Long referenceId) {
+        ProductSize.requireUniqueLabels(sizes);
         var mode = referenceId == null ? Mode.AUTO : Mode.REFERENCE;
         var items = referenceId == null ? clothes.list(memberId, category)
                 : List.of(reference(memberId, category, referenceId));

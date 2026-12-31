@@ -65,6 +65,7 @@ export function ClothingPhoto({ url, category, className }: PhotoProps) {
 export type PhotoChoice = 'keep' | 'remove' | File
 
 type FieldProps = {
+  title?: string
   category?: Category
   current: string | null
   choice: PhotoChoice
@@ -75,7 +76,7 @@ type FieldProps = {
 const formats = ['image/jpeg', 'image/png', 'image/webp']
 const action = 'min-h-11 cursor-pointer rounded-xl border border-border bg-white px-3 py-2 text-sm font-semibold'
 
-export function ClothingPhotoField({ category, current, choice, onChange, error }: FieldProps) {
+export function ClothingPhotoField({ title = '옷 사진', category, current, choice, onChange, error }: FieldProps) {
   const [preview, setPreview] = useState<string>()
   const [warning, setWarning] = useState('')
   useEffect(() => {
@@ -100,7 +101,7 @@ export function ClothingPhotoField({ category, current, choice, onChange, error 
   const url = choice === 'keep' ? current : choice === 'remove' ? null : preview ?? null
   return (
     <section className="rounded-2xl border border-border bg-white p-5 sm:p-7">
-      <h2 className="text-lg font-bold">옷 사진 <span className="text-sm font-normal text-muted-foreground">(선택)</span></h2>
+      <h2 className="text-lg font-bold">{title} <span className="text-sm font-normal text-muted-foreground">(선택)</span></h2>
       <p className="mt-1 text-sm text-muted-foreground">JPEG, PNG, WebP 한 장 · 최대 5MB</p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <ClothingPhoto key={url} url={url} category={category} className="size-28 rounded-xl bg-background" />

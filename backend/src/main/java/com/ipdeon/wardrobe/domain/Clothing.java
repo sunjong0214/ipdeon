@@ -1,7 +1,5 @@
 package com.ipdeon.wardrobe.domain;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.LinkedHashMap;
 
 public record Clothing(String name, Category category, String brand, String sizeLabel, String productUrl,
@@ -13,18 +11,13 @@ public record Clothing(String name, Category category, String brand, String size
         if (category == null) {
             throw new InvalidClothing("category", "상의 또는 하의를 선택해 주세요.");
         }
-        checkLength("name", name, 100);
-        checkLength("brand", brand, 100);
-        checkLength("sizeLabel", sizeLabel, 30);
+        ItemFields.checkLength("name", name, 100);
+        ItemFields.checkLength("brand", brand, 100);
+        ItemFields.checkLength("sizeLabel", sizeLabel, 30);
         if (sizeLabel != null && sizeLabel.isBlank()) {
             sizeLabel = null;
         }
-        if (productUrl != null) {
-            checkLength("productUrl", productUrl, 2048);
-            if (!validUrl(productUrl)) {
-                throw new InvalidClothing("productUrl", "http:// 또는 https://로 시작하는 상품 주소를 입력해 주세요.");
-            }
-        }
+        ItemFields.checkUrl(productUrl);
         if (measurements.category() != category) {
             throw new InvalidClothing("measurements", "대분류에 맞는 실측을 입력해 주세요.");
         }
@@ -53,20 +46,5 @@ public record Clothing(String name, Category category, String brand, String size
         return new Clothing(changes.name().or(name), nextCategory, changes.brand().or(brand),
                 changes.sizeLabel().or(sizeLabel), changes.productUrl().or(productUrl),
                 Measurement.from(nextCategory, parts), nextFit, reason);
-    }
-
-    private static void checkLength(String field, String value, int max) {
-        if (value != null && value.codePointCount(0, value.length()) > max) {
-            throw new InvalidClothing(field, max + "자 이내로 입력해 주세요.");
-        }
-    }
-
-    private static boolean validUrl(String value) {
-        try {
-            var uri = new URI(value);
-            return ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) && uri.getHost() != null;
-        } catch (URISyntaxException ex) {
-            return false;
-        }
     }
 }
