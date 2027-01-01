@@ -1,15 +1,12 @@
 import { useState } from 'react'
-import type { Category, Clothing } from './clothes'
+import type { Clothing } from './clothes'
 import { ClothingCard } from './ClothingCard'
-
-const filters = { ALL: '전체', TOP: '상의', BOTTOM: '하의' } as const
+import { CategoryFilters, filters, type Filter } from './CategoryFilters'
 
 type Props = { items: Clothing[], onCreate: () => void, onSelect: (id: number) => void }
 
 export function WardrobePage({ items, onCreate, onSelect }: Props) {
-  const [filter, setFilter] = useState<Category | 'ALL'>('ALL')
-  const tops = items.filter(item => item.category === 'TOP').length
-  const counts = { ALL: items.length, TOP: tops, BOTTOM: items.length - tops }
+  const [filter, setFilter] = useState<Filter>('ALL')
   const visible = filter === 'ALL' ? items : items.filter(item => item.category === filter)
 
   return (
@@ -21,14 +18,7 @@ export function WardrobePage({ items, onCreate, onSelect }: Props) {
         </button>
       </div>
       {items.length > 0 && (
-        <div role="group" aria-label="옷 종류" className="mt-6 flex flex-wrap gap-2">
-          {(Object.keys(filters) as (keyof typeof filters)[]).map(key => (
-            <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-              className="cursor-pointer rounded-full border border-border bg-white px-4 py-2.5 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-white">
-              {filters[key]} {counts[key]}
-            </button>
-          ))}
-        </div>
+        <CategoryFilters label="옷 종류" items={items} filter={filter} onChange={setFilter} />
       )}
       {visible.length ? (
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

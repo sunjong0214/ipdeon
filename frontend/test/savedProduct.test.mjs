@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { productInput, saveProduct } from '../src/wardrobe/savedProduct.ts'
+import { priceText, productInput, readProducts, saveProduct } from '../src/wardrobe/savedProduct.ts'
 
 const request = {
   category: 'BOTTOM',
@@ -44,6 +44,34 @@ test('F04 사진과 상품 정보는 한 요청으로 보내고 201 응답을 �
     assert.deepEqual(JSON.parse(await options.body.get('data').text()), productInput(request, fields).input)
     return Response.json({ id: 42 }, { status: 201 })
   })
-  assert.deepEqual(await saveProduct(request, fields, 'token', image), { status: 'saved', name: '데님' })
+  assert.deepEqual(await saveProduct(request, fields, 'token', image), { status: 'saved', id: 42, name: '데님' })
   assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('저장 목록과 상세는 캐시 없이 읽고 표기 순서와 밴딩 범위를 유지한다', async t => {
+  const signal = new AbortController().signal
+  const item = { id: 42, sizeLabels: [null, 'M · 롱'] }
+  const product = { id: 42, sizes: request.sizes }
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    assert.equal(options.cache, 'no-store')
+    if (path === '/api/v1/saved-products') return Response.json({ items: [item] })
+    assert.equal(path, '/api/v1/saved-products/42')
+    return Response.json(product)
+  })
+  assert.deepEqual(await readProducts(undefined, signal), { status: 'list', items: [item] })
+  assert.deepEqual(await readProducts(42, signal), { status: 'detail', product })
+  assert.equal(priceText(null), '가격 미입력')
+  assert.equal(priceText(0), '0원')
+})
+
+test('상세 404와 세션 만료를 구분하고 잘못된 응답은 표시하지 않는다', async t => {
+  const signal = new AbortController().signal
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }))
+  assert.equal((await readProducts(42, signal)).status, 'missing')
+  await assert.rejects(readProducts(undefined, signal))
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 401 }))
+  for (const id of [undefined, 42]) assert.equal((await readProducts(id, signal)).status, 'expired')
+  fetch.mock.mockImplementation(async () => Response.json({ id: 43, sizes: [] }))
+  await assert.rejects(readProducts(42, signal))
+  await assert.rejects(readProducts(undefined, signal))
 })

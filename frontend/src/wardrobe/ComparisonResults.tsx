@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { compare, rangeText, selectReference, type Match, type Request, type SizeResult } from './comparison'
 import { parts, valueText } from './measurements'
 import { fits } from './clothes'
 import { SaveProductDialog } from './SaveProductDialog'
 import { ClothingPhoto } from './ClothingPhoto'
-import type { ComparisonProps } from './ComparisonHome'
+import type { ContentProps } from './ComparisonHome'
 
 const messages = {
   NO_INPUT: '이 사이즈의 실측을 입력해 주세요.',
@@ -57,7 +57,9 @@ function MatchDetails({ match, size }: { match: Match, size: SizeResult }) {
 }
 
 export function ComparisonResults({ draft, setDraft, items, request, csrfToken, onExpired, onRefresh,
-  onCreate, openWardrobe }: ComparisonProps & { request: Request }) {
+  onCreate, openWardrobe, openProducts }: ContentProps & { request: Request }) {
+  const client = useQueryClient()
+  const { savedProduct } = draft
   const [saving, setSaving] = useState(false)
   const query = useQuery({
     queryKey: ['comparison', request],
@@ -78,23 +80,30 @@ export function ComparisonResults({ draft, setDraft, items, request, csrfToken, 
   const result = data?.status === 'ready' ? data.result : null
   return (
     <section className="mx-auto max-w-3xl">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">비교 결과</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-3xl font-bold tracking-tight">비교 결과</h1>
+        <button type="button" className="cursor-pointer rounded-xl border border-border bg-white px-3 py-3 text-sm font-semibold"
+          onClick={() => openProducts()}>저장한 상품</button>
         <button type="button" className="cursor-pointer rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold"
           onClick={() => setDraft({ ...draft, request: undefined })}>입력 수정</button>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">내 옷 → 새 상품 순서예요. 차이가 양수면 새 상품의 실측이 더 커요.</p>
-      {result && (draft.savedName ? (
-        <p role="status" className="mt-4 rounded-xl bg-muted p-4 text-sm font-semibold wrap-anywhere">
-          ‘{draft.savedName}’ 상품을 저장했어요.
-        </p>
+      {result && (savedProduct ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted p-4 text-sm font-semibold">
+          <p role="status" className="wrap-anywhere">‘{savedProduct.name}’ 상품을 저장했어요.</p>
+          <button type="button" className="cursor-pointer py-2 text-primary underline underline-offset-4"
+            onClick={() => openProducts(savedProduct.id)}>저장 상품 보기</button>
+        </div>
       ) : (
         <button type="button" className="mt-4 w-full cursor-pointer rounded-xl bg-primary px-5 py-3 font-bold text-white"
           onClick={() => setSaving(true)}>상품 저장</button>
       ))}
       {saving && <SaveProductDialog request={request} csrfToken={csrfToken} onExpired={onExpired} onRefresh={onRefresh}
-        onClose={savedName => {
-          if (savedName) setDraft({ ...draft, savedName })
+        onClose={saved => {
+          if (saved) {
+            setDraft({ ...draft, savedProduct: saved })
+            void client.invalidateQueries({ queryKey: ['saved-products'] })
+          }
           setSaving(false)
         }} />}
       {options.length > 0 && <label className="mt-6 block font-semibold">기준 옷 선택

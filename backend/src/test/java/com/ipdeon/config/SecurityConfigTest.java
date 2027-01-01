@@ -16,6 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.ipdeon.comparison.application.ComparisonService;
+import com.ipdeon.savedproduct.application.ProductQueryService;
 import com.ipdeon.savedproduct.application.ProductService;
 import com.ipdeon.sizechart.application.SizeChartRecognitionService;
 import com.ipdeon.sizechart.application.ChartReader;
@@ -47,6 +48,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     ProductService products;
+
+    @MockitoBean
+    ProductQueryService productQueries;
 
     @MockitoBean
     SizeChartRecognitionService recognitions;

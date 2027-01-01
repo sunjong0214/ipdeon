@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Category } from './clothes'
 
-type PhotoProps = { url: string | null, category?: Category, className: string }
+type PhotoProps = { url: string | null, category?: Category, className: string, alt?: string }
 
-export function ClothingPhoto({ url, category, className }: PhotoProps) {
+export function ClothingPhoto({ url, category, className, alt = '옷 사진' }: PhotoProps) {
   const client = useQueryClient()
   const [loaded, setLoaded] = useState<{ url: string, src?: string }>()
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ClothingPhoto({ url, category, className }: PhotoProps) {
   const src = loaded?.url === url ? loaded?.src : url?.startsWith('blob:') ? url : undefined
   const top = category !== 'BOTTOM'
   if (url && src) {
-    return <img src={src} alt="옷 사진" className={`object-contain ${className}`} onError={() => setLoaded({ url })} />
+    return <img src={src} alt={alt} className={`object-contain ${className}`} onError={() => setLoaded({ url })} />
   }
   return (
     <div className={`grid place-items-center ${top ? 'bg-muted' : 'bg-[#e8edf5]'} ${className}`}

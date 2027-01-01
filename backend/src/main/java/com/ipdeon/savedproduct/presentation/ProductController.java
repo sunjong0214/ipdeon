@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ipdeon.image.application.ImageValidator;
 import com.ipdeon.image.application.ImageValidator.Photo;
+import com.ipdeon.savedproduct.application.ProductQueryService;
 import com.ipdeon.savedproduct.application.ProductService;
 import com.ipdeon.wardrobe.domain.Category;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
@@ -33,8 +34,33 @@ public class ProductController {
     private static final String PATH = "/api/v1/saved-products";
     private final ProductService products;
 
-    public ProductController(ProductService products) {
+    private final ProductQueryService queries;
+
+    public ProductController(ProductService products, ProductQueryService queries) {
         this.products = products;
+        this.queries = queries;
+    }
+
+    @GetMapping(PATH)
+    ResponseEntity<ProductList> list(@AuthenticationPrincipal OAuth2User user) {
+        var items = queries.list(user.getAttribute("memberId")).stream()
+                .map(p -> new Summary(p.id(), p.name(), p.category(), p.brand(), p.price(),
+                        imageUrl(p.id(), p.hasImage()), p.sizeLabels()))
+                .toList();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new ProductList(items));
+    }
+
+    @GetMapping(PATH + "/{productId}")
+    ResponseEntity<SavedProduct> detail(@AuthenticationPrincipal OAuth2User user, @PathVariable long productId) {
+        var p = queries.detail(user.getAttribute("memberId"), productId);
+        var sizes = p.sizes().stream().map(s -> new Size(s.id(), s.label(), s.measurements().values())).toList();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                new SavedProduct(p.id(), p.name(), p.category(), p.brand(), p.productUrl(), p.price(),
+                        imageUrl(p.id(), p.hasImage()), sizes));
+    }
+
+    private static String imageUrl(long id, boolean hasImage) {
+        return hasImage ? PATH + "/" + id + "/image" : null;
     }
 
     @PostMapping(value = PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -67,7 +93,7 @@ public class ProductController {
         }
         return ResponseEntity.created(URI.create(path)).cacheControl(CacheControl.noStore()).body(
                 new SavedProduct(saved.id(), product.name(), product.category(), product.brand(), product.productUrl(),
-                        product.price(), photo == null ? null : path + "/image", sizes));
+                        product.price(), imageUrl(saved.id(), photo != null), sizes));
     }
 
     @GetMapping(PATH + "/{productId}/image")
@@ -78,6 +104,9 @@ public class ProductController {
                 .contentType(MediaType.parseMediaType(photo.contentType())).body(photo.content());
     }
 
+    record ProductList(List<Summary> items) {}
+    record Summary(long id, String name, Category category, String brand, Integer price,
+                   String imageUrl, List<String> sizeLabels) {}
     record SavedProduct(long id, String name, Category category, String brand, String productUrl,
                         Integer price, String imageUrl, List<Size> sizes) {}
     record Size(long id, String sizeLabel, Map<String, BigDecimal> measurements) {}

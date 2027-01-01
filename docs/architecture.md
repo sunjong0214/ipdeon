@@ -195,6 +195,12 @@ DB에서 A를 B로 교체한 직후 서버가 종료되면 A를 지우는 코드
 
 `savedproduct`의 `SizeInput`과 `ProductSize`가 비교와 저장에 공통인 실측 변환과 사이즈 중복 검사를 담당한다. 표기가 없는 행은 중복 검사에서 제외한다. `ProductService`는 로그인한 회원 ID를 사용한다. `ImageUploadService`에 파일 저장과 롤백 정리를 맡기고 `ProductRepositoryAdapter`가 상품, 입력 순서대로 생성한 사이즈, 각 사이즈의 실측을 한 트랜잭션에서 저장한다. `MeasurementMapper`의 부위 코드와 측정 방식을 옷장과 공유한다. 기존 테이블과 유일 제약을 사용한다.
 
+### 저장 상품 목록·상세 조회
+
+`ProductQueryService`가 읽기 전용 트랜잭션으로 조회한다. `ProductQueryAdapter`는 로그인한 회원의 삭제되지 않은 상품에 사이즈를 왼쪽 조인한다. 목록에서는 실측을 읽지 않고, 상세에서만 실측을 함께 조회해 옷장과 같은 `MeasurementMapper`로 변환한다. 목록과 상세 모두 SQL 한 번으로 조회한다. 사이즈 ID로 행을 구분해 표기가 비어 있는 사이즈도 유지한다.
+
+`SavedProducts`는 목록과 상세의 조회 키를 분리하고 대분류 필터를 유지한다. 비교 화면을 유지한 채 상품을 열어 비교 결과로 돌아갈 때 재계산하지 않는다. 저장 성공 시 목록을 무효화하고 상세 404는 목록을 다시 읽어 안내한다. [검증 데이터 28건](saved-product-query.md)에 기대 동작을 정리했다.
+
 ### 사이즈표 인식
 
 `sizechart`는 옷장과 이미지 검증기를 공유한다. `SizeChartRecognitionService`는 검증 후 메모리 한도를 차감하고 `ChartReader`로 원문을 얻는다. `GeminiClient`가 고정 지시문과 출력 스키마, HTTP 통신을 담당한다. `OptionResolver`는 미해결 좌표만 추가 질문 대상으로 고르고 근거를 대조한다. `SizeChartNormalizer`는 원문에 있는 값으로 비교 초안을 구성한다. DB 트랜잭션이나 영속 저장소를 사용하지 않는다.
