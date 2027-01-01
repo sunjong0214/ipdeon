@@ -7,7 +7,7 @@ import { saveProduct, type ProductFields } from './savedProduct'
 
 type Props = Pick<ComparisonProps, 'csrfToken' | 'onRefresh' | 'onExpired'> & {
   request: Request
-  onClose: (savedName?: string) => void
+  onClose: (savedProduct?: { id: number, name: string }) => void
 }
 
 const fields = [
@@ -49,7 +49,7 @@ export function SaveProductDialog({ request, csrfToken, onRefresh, onExpired, on
         setErrors(result.errors)
         const sizeError = Object.keys(result.errors).find(key => key.startsWith('sizes'))
         setMessage(sizeError ? result.errors[sizeError] + ' 취소 후 입력 수정에서 확인해 주세요.' : '입력한 정보를 확인해 주세요.')
-      } else onClose(result.name)
+      } else onClose({ id: result.id, name: result.name })
     } catch {
       setMessage('저장 결과를 확인하지 못했어요. 입력한 내용은 유지했어요.')
     } finally {

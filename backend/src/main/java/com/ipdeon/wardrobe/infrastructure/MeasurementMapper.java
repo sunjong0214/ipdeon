@@ -67,17 +67,22 @@ public final class MeasurementMapper {
     }
 
     static Measurement toDomain(Category category, List<ClothingMeasurementEntity> rows) {
+        return fromRows(category, rows.stream().map(ClothingMeasurementEntity::toRow).toList());
+    }
+
+    public static Measurement fromRows(Category category, List<Row> rows) {
         var values = new HashMap<String, BigDecimal>();
-        for (var part : Part.values()) {
-            if (!part.appliesTo(category)) continue;
-            var row = part.find(rows);
-            if (row != null) values.put(part.field, row.valueCm());
-        }
-        if (category == Category.BOTTOM) {
-            rows.stream().filter(ClothingMeasurementEntity::isElasticWaist).findFirst().ifPresent(row -> {
-                values.put("waistMinCm", row.minCm());
-                values.put("waistMaxCm", row.maxCm());
-            });
+        for (var row : rows) {
+            for (var part : Part.values()) {
+                if (!part.appliesTo(category) || !part.name().equals(row.part()) || !part.method.equals(row.method())) continue;
+                if ("DEFAULT".equals(row.condition()) && row.value() != null) {
+                    values.put(part.field, row.value());
+                } else if (part == Part.WAIST && "ELASTIC".equals(row.condition())
+                        && row.min() != null && row.max() != null) {
+                    values.put("waistMinCm", row.min());
+                    values.put("waistMaxCm", row.max());
+                }
+            }
         }
         return Measurement.from(category, values);
     }

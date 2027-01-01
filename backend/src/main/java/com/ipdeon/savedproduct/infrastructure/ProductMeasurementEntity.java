@@ -39,4 +39,8 @@ class ProductMeasurementEntity {
         minCm = row.min();
         maxCm = row.max();
     }
+
+    Row toRow() {
+        return new Row(part, method, measurementCondition, valueCm, minCm, maxCm);
+    }
 }

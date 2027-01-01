@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { SizeChartInput } from './SizeChartInput'
+import { SavedProducts } from './SavedProducts'
 import { ComparisonResults } from './ComparisonResults'
 import { MeasurementFields } from './MeasurementFields'
 import { parseMeasurements } from './measurements'
@@ -18,7 +19,31 @@ export type ComparisonProps = {
 }
 
 export function ComparisonHome(props: ComparisonProps) {
-  const { items, draft, setDraft, onCreate, openWardrobe } = props
+  const [products, setProducts] = useState<'list' | number>()
+  function navigate(next?: 'list' | number) {
+    setProducts(next)
+    window.scrollTo(0, 0)
+  }
+
+  return (
+    <>
+      <div hidden={products !== undefined}>
+        <ComparisonContent {...props} openProducts={id => navigate(id ?? 'list')} />
+      </div>
+      {products !== undefined && (
+        <SavedProducts initialId={products === 'list' ? undefined : products} onExpired={props.onExpired}
+          onBack={() => navigate()} onMissing={id => {
+            if (props.draft.savedProduct?.id === id) props.setDraft({ ...props.draft, savedProduct: undefined })
+          }} />
+      )}
+    </>
+  )
+}
+
+export type ContentProps = ComparisonProps & { openProducts: (id?: number) => void }
+
+function ComparisonContent(props: ContentProps) {
+  const { items, draft, setDraft, onCreate, openWardrobe, openProducts } = props
   const { category, rows, request } = draft
   const [errors, setErrors] = useState<FieldErrors[]>([])
   const [message, setMessage] = useState('')
@@ -38,7 +63,7 @@ export function ComparisonHome(props: ComparisonProps) {
   }
 
   function update(index: number, next: DraftSize) {
-    setDraft({ ...draft, savedName: undefined, rows: rows.map((row, i) => i === index ? next : row) })
+    setDraft({ ...draft, savedProduct: undefined, rows: rows.map((row, i) => i === index ? next : row) })
     setErrors(errors.map((error, i) => i === index ? {} : error))
     setMessage('')
   }
@@ -78,7 +103,11 @@ export function ComparisonHome(props: ComparisonProps) {
 
   return (
     <form className="mx-auto max-w-3xl" onSubmit={submit} noValidate>
-      <h1 className="text-3xl font-bold tracking-tight">사이즈 비교</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">사이즈 비교</h1>
+        <button type="button" className="cursor-pointer rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold"
+          onClick={() => openProducts()}>저장한 상품</button>
+      </div>
       <p className="mt-2 text-muted-foreground">새 상품의 실측을 입력하면 사이즈마다 가장 비슷한 내 옷을 찾아요.</p>
       <fieldset disabled={pending} className="min-w-0">
         <div className="mt-6 flex gap-2" role="group" aria-label="상품 대분류">
@@ -121,7 +150,7 @@ export function ComparisonHome(props: ComparisonProps) {
                 </label>
                 {rows.length > 1 && <button type="button" className="shrink-0 cursor-pointer p-2 text-sm text-red-800"
                   onClick={() => {
-                    setDraft({ ...draft, savedName: undefined, rows: rows.filter((_, j) => i !== j) })
+                    setDraft({ ...draft, savedProduct: undefined, rows: rows.filter((_, j) => i !== j) })
                     setErrors(errors.filter((_, j) => i !== j))
                     setMessage('')
                   }}>삭제</button>}
@@ -137,7 +166,7 @@ export function ComparisonHome(props: ComparisonProps) {
           ))}
         </div>
         <button type="button" className="mt-4 w-full cursor-pointer rounded-xl border border-dashed border-primary py-3 font-bold text-primary"
-          onClick={() => setDraft({ ...draft, savedName: undefined, rows: [...rows, { sizeLabel: '', values: {} }] })}>＋ 사이즈 추가</button>
+          onClick={() => setDraft({ ...draft, savedProduct: undefined, rows: [...rows, { sizeLabel: '', values: {} }] })}>＋ 사이즈 추가</button>
         {draft.warnings && <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={checked} className="size-5" onChange={e => { setChecked(e.target.checked); setMessage('') }} />
           원본과 사이즈, 실측값, 단위(cm)와 단면 기준을 확인했어요.

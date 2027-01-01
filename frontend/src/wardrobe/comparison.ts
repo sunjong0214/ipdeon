@@ -4,7 +4,7 @@ import type { Fields, Measurements } from './measurements'
 export type DraftSize = { sizeLabel: string, values: Fields, review?: string[] }
 export type Size = { sizeLabel: string | null, measurements: Measurements }
 export type Request = { category: Category, sizes: Size[], referenceClothingId?: number }
-export type Draft = { category: Category, rows: DraftSize[], request?: Request, warnings?: string[], savedName?: string }
+export type Draft = { category: Category, rows: DraftSize[], request?: Request, warnings?: string[], savedProduct?: { id: number, name: string } }
 export type Range = {
   status: 'INCLUDED' | 'OVERLAP' | 'TOUCHING' | 'OUTSIDE'
   gapCm: number

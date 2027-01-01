@@ -1,5 +1,5 @@
-import type { FieldErrors } from './clothes'
-import type { Request } from './comparison'
+import type { Category, FieldErrors } from './clothes'
+import type { Request, Size } from './comparison'
 
 export type ProductFields = { name: string, brand: string, productUrl: string, price: string }
 
@@ -52,6 +52,42 @@ export async function saveProduct(request: Request, fields: ProductFields, csrfT
   }
   if (response.status !== 201) throw new Error('상품 저장 실패')
   const product = await response.json()
-  if (!product?.id) throw new Error('상품 저장 응답 오류')
-  return { status: 'saved', name: input.name } as const
+  if (!Number.isSafeInteger(product?.id) || product.id < 1) throw new Error('상품 저장 응답 오류')
+  return { status: 'saved', id: product.id as number, name: input.name } as const
+}
+
+type Product = {
+  id: number
+  name: string
+  category: Category
+  brand: string | null
+  price: number | null
+  imageUrl: string | null
+}
+export type ProductSummary = Product & { sizeLabels: (string | null)[] }
+export type ProductDetail = Product & { productUrl: string | null, sizes: (Size & { id: number })[] }
+
+export function priceText(price: number | null) {
+  return price == null ? '가격 미입력' : price.toLocaleString('ko-KR') + '원'
+}
+
+export async function readProducts(id: number | undefined, signal: AbortSignal) {
+  const path = '/api/v1/saved-products' + (id === undefined ? '' : '/' + id)
+  const response = await fetch(path, {
+    cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+  })
+  if (response.status === 401) return { status: 'expired' } as const
+  if (id !== undefined && response.status === 404) return { status: 'missing' } as const
+  if (response.status !== 200) throw new Error('저장 상품 조회 실패')
+  const data = await response.json()
+  if (id === undefined) {
+    if (!Array.isArray(data?.items) || !data.items.every((p: ProductSummary) => Array.isArray(p?.sizeLabels))) {
+      throw new Error('저장 상품 목록 응답 오류')
+    }
+    return { status: 'list', items: data.items as ProductSummary[] } as const
+  }
+  if (data?.id !== id || !Array.isArray(data.sizes) || !data.sizes.every((s: Size) => s?.measurements)) {
+    throw new Error('저장 상품 상세 응답 오류')
+  }
+  return { status: 'detail', product: data as ProductDetail } as const
 }

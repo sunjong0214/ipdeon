@@ -50,8 +50,8 @@ class ClothingMeasurementEntity {
                 && this.part.equals(part) && this.method.equals(method);
     }
 
-    BigDecimal valueCm() {
-        return valueCm;
+    MeasurementMapper.Row toRow() {
+        return new MeasurementMapper.Row(part, method, measurementCondition, valueCm, minCm, maxCm);
     }
 
     static ClothingMeasurementEntity elasticWaist(ClothingEntity owner, BigDecimal min, BigDecimal max) {
@@ -66,9 +66,6 @@ class ClothingMeasurementEntity {
         return "WAIST".equals(part) && "FLAT".equals(method) && "ELASTIC".equals(measurementCondition)
                 && minCm != null && maxCm != null;
     }
-
-    BigDecimal minCm() { return minCm; }
-    BigDecimal maxCm() { return maxCm; }
 
     boolean changeRange(BigDecimal min, BigDecimal max) {
         if (minCm.compareTo(min) == 0 && maxCm.compareTo(max) == 0) return false;
