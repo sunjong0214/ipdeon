@@ -47,3 +47,22 @@ test('F04 기준 옷 변경·자동 복귀 때 원래 실측과 순서를 보존
   })
   assert.equal((await compare(selected, 'csrf', new AbortController().signal)).status, 'expired')
 })
+
+test('저장 상품 재비교는 상품 ID와 선택한 기준 옷 ID만 전송한다', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(path, '/api/v1/comparisons')
+    assert.equal(init.method, 'POST')
+    assert.equal(init.headers['X-CSRF-TOKEN'], 'csrf')
+    assert.equal(init.cache, 'no-store')
+    calls.push(JSON.parse(init.body))
+    return Response.json({ category: 'TOP', mode: 'AUTO', results: [], recommendedIndexes: [] })
+  })
+  const signal = new AbortController().signal
+  for (const referenceClothingId of [undefined, 11, undefined]) {
+    const response = await compare({ savedProductId: 21, referenceClothingId }, 'csrf', signal)
+    assert.equal(response.status, 'ready')
+    assert.deepEqual(response.result.results, [])
+  }
+  assert.deepEqual(calls, [{ savedProductId: 21 }, { savedProductId: 21, referenceClothingId: 11 }, { savedProductId: 21 }])
+})

@@ -11,19 +11,23 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ipdeon.comparison.domain.ComparisonRanker;
 import com.ipdeon.comparison.domain.MeasurementComparator;
 import com.ipdeon.comparison.domain.RangeMatcher;
+import com.ipdeon.savedproduct.application.ProductQueryService;
+import com.ipdeon.savedproduct.domain.ProductSize;
 import com.ipdeon.wardrobe.application.ClothingDetail;
 import com.ipdeon.wardrobe.application.ClothingQueryService;
 import com.ipdeon.wardrobe.application.ClothingSummary;
 import com.ipdeon.wardrobe.domain.Category;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
-import com.ipdeon.savedproduct.domain.ProductSize;
+import com.ipdeon.wardrobe.domain.Measurement;
 
 @Service
 public class ComparisonService {
     private final ClothingQueryService clothes;
+    private final ProductQueryService products;
 
-    public ComparisonService(ClothingQueryService clothes) {
+    public ComparisonService(ClothingQueryService clothes, ProductQueryService products) {
         this.clothes = clothes;
+        this.products = products;
     }
 
     public enum Mode { AUTO, REFERENCE }
@@ -42,11 +46,24 @@ public class ComparisonService {
         }
     }
 
+    private record InputSize(Long id, String label, Measurement measurements) {}
     private record RankedSize(int index, MeasurementComparator.Result result) {}
 
     @Transactional(readOnly = true)
     public Comparison compare(long memberId, Category category, List<ProductSize> sizes, Long referenceId) {
         ProductSize.requireUniqueLabels(sizes);
+        var inputs = sizes.stream().map(s -> new InputSize(null, s.label(), s.measurements())).toList();
+        return calculate(memberId, category, inputs, referenceId);
+    }
+
+    @Transactional(readOnly = true)
+    public Comparison compareSaved(long memberId, long productId, Long referenceId) {
+        var product = products.detail(memberId, productId);
+        var inputs = product.sizes().stream().map(s -> new InputSize(s.id(), s.label(), s.measurements())).toList();
+        return calculate(memberId, product.category(), inputs, referenceId);
+    }
+
+    private Comparison calculate(long memberId, Category category, List<InputSize> sizes, Long referenceId) {
         var mode = referenceId == null ? Mode.AUTO : Mode.REFERENCE;
         var items = referenceId == null ? clothes.list(memberId, category)
                 : List.of(reference(memberId, category, referenceId));
@@ -70,7 +87,7 @@ public class ComparisonService {
             else if (!matches.isEmpty()) status = Status.MATCHED;
             else if (!notices.isEmpty()) status = Status.RANGE_ONLY;
             else status = Status.NO_COMMON_MEASUREMENTS;
-            results.add(new SizeResult(index, null, size.label(), values, status, matches, notices));
+            results.add(new SizeResult(index, size.id(), size.label(), values, status, matches, notices));
             if (mode == Mode.REFERENCE && !winners.isEmpty()) {
                 ranked.add(new RankedSize(index, winners.getFirst().result()));
             }

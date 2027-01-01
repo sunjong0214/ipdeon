@@ -4,6 +4,7 @@ import type { Fields, Measurements } from './measurements'
 export type DraftSize = { sizeLabel: string, values: Fields, review?: string[] }
 export type Size = { sizeLabel: string | null, measurements: Measurements }
 export type Request = { category: Category, sizes: Size[], referenceClothingId?: number }
+export type SavedRequest = { savedProductId: number, referenceClothingId?: number }
 export type Draft = { category: Category, rows: DraftSize[], request?: Request, warnings?: string[], savedProduct?: { id: number, name: string } }
 export type Range = {
   status: 'INCLUDED' | 'OVERLAP' | 'TOUCHING' | 'OUTSIDE'
@@ -19,11 +20,13 @@ export type Match = {
 }
 export type SizeResult = Size & {
   sizeIndex: number
+  sizeId: number | null
   status: 'MATCHED' | 'NO_INPUT' | 'NO_CLOTHES' | 'NO_COMMON_MEASUREMENTS' | 'RANGE_ONLY'
   matches: Match[]
   rangeNotices: { clothing: Clothing, waistRange: Range }[]
 }
 export type Comparison = {
+  category: Category
   mode: 'AUTO' | 'REFERENCE'
   results: SizeResult[]
   recommendedIndexes: number[]
@@ -43,7 +46,7 @@ export function selectReference(request: Request, id?: number): Request {
   return id ? { category, sizes, referenceClothingId: id } : { category, sizes }
 }
 
-export async function compare(request: Request, csrf: string, signal: AbortSignal) {
+export async function compare(request: Request | SavedRequest, csrf: string, signal: AbortSignal) {
   const response = await fetch('/api/v1/comparisons', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },

@@ -36,36 +36,47 @@ public class ComparisonController {
     @PostMapping(value = "/api/v1/comparisons", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ComparisonService.Comparison> compare(@AuthenticationPrincipal OAuth2User user,
                                                           @RequestBody Request request) {
+        long memberId = user.getAttribute("memberId");
+        var response = ResponseEntity.ok().cacheControl(CacheControl.noStore());
+        if (request.savedProductId != null) {
+            if (request.category != null || request.sizes != null) {
+                throw new InvalidClothing("savedProductId", "저장 상품과 직접 입력한 실측을 함께 보낼 수 없어요.");
+            }
+            return response.body(service.compareSaved(memberId, request.savedProductId, request.referenceClothingId));
+        }
         if (request.category == null) throw new InvalidClothing("category", "상의 또는 하의를 선택해 주세요.");
         var category = ClothingJson.choice("category", Category.class, request.category);
         if (request.sizes == null || request.sizes.isEmpty()) {
             throw new InvalidClothing("sizes", "사이즈를 한 개 이상 입력해 주세요.");
         }
         var sizes = SizeInput.convert(category, request.sizes);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(service.compare(user.getAttribute("memberId"), category, sizes, request.referenceClothingId));
+        return response.body(service.compare(memberId, category, sizes, request.referenceClothingId));
     }
 
     static class Request {
+        @JsonSetter(nulls = Nulls.FAIL)
         @JsonDeserialize(using = ClothingJson.Text.class)
         public String category;
-        @JsonSetter(contentNulls = Nulls.FAIL)
+        @JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
         public List<SizeInput> sizes;
         @JsonSetter(nulls = Nulls.FAIL)
-        @JsonDeserialize(using = ReferenceId.class)
+        @JsonDeserialize(using = PositiveId.class)
+        public Long savedProductId;
+        @JsonSetter(nulls = Nulls.FAIL)
+        @JsonDeserialize(using = PositiveId.class)
         public Long referenceClothingId;
 
         @JsonAnySetter
         void unknown(String key, Object value) {
-            throw new InvalidClothing(key, "직접 비교에 사용할 수 없는 항목이에요.");
+            throw new InvalidClothing(key, "비교에 사용할 수 없는 항목이에요.");
         }
     }
 
-    static class ReferenceId extends ValueDeserializer<Long> {
+    static class PositiveId extends ValueDeserializer<Long> {
         @Override
         public Long deserialize(JsonParser parser, DeserializationContext context) {
             if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT) || parser.getLongValue() < 1) {
-                throw new InvalidClothing("referenceClothingId", "기준 옷 ID는 양의 정수여야 해요.");
+                throw new InvalidClothing(parser.currentName(), "ID는 양의 정수여야 해요.");
             }
             return parser.getLongValue();
         }

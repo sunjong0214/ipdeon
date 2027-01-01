@@ -321,7 +321,7 @@ paths:
       operationId: compareSizes
       summary: '새 상품과 저장 상품의 자동 비교 또는 기준 옷 추천'
       description: >-
-        현재 구현은 직접 입력하거나 인식 후 확인한 category와 sizes를 지원하며 savedProductId 요청은 후속 설계다. 두 방식을 섞으면 400을 반환한다.
+        직접 입력하거나 인식 후 확인한 category와 sizes 또는 savedProductId를 보낸다. 두 방식을 섞으면 400을 반환한다.
         두 방식 모두 referenceClothingId를 생략하면 자동 비교하고 지정하면 해당 옷을 기준으로 추천한다.
         지정한 savedProductId와 referenceClothingId 중 하나라도 본인의 활성 항목에서 찾을 수 없으면 404를 반환한다.
         상품이나 결과를 저장하지 않는다. 공통 실측이 없는 쌍은 계산하지 않는다. 비교 가능한 다른 사이즈는 정상 반환한다.
@@ -911,7 +911,7 @@ components:
       oneOf:
         - {$ref: '#/components/schemas/DraftComparison'}
         - {$ref: '#/components/schemas/SavedComparison'}
-      description: '현재 구현은 직접 입력하거나 인식 후 확인한 상품을 지원한다. 저장 상품 ID 방식은 후속 설계다. referenceClothingId를 생략하면 자동 비교한다.'
+      description: '직접 입력한 상품과 저장 상품 ID 중 한 방식만 사용한다. referenceClothingId를 생략하면 자동 비교한다.'
     DraftComparison:
       type: object
       dependentSchemas:

@@ -125,7 +125,7 @@ OpenAPI에서는 `servers[0].url`에 `/api/v1`을 두고 `paths`에는 `/clothes
 
 [사이즈표 인식](size-chart-recognition.md)은 별도 `POST /api/v1/size-charts/recognitions`에 세션과 CSRF 토큰을 사용한다. multipart로 `category`와 `image`를 보내면 `sizes`와 안내 문구 `warnings`를 반환한다. 각 사이즈의 `review`에는 미반영 원문을 담는다. 사용자가 확인한 `sizeLabel`과 `measurements`만 기존 비교 요청에 넣는다.
 
-현재 구현 범위는 직접 입력하거나 인식 후 확인한 상품의 자동 비교와 기준 옷 추천이다. 저장 상품 ID를 사용하는 요청은 재비교 단계에서 구현한다.
+직접 입력하거나 인식 후 확인한 상품과 [저장 상품 재비교](saved-product-recompare.md) 모두 자동 비교와 기준 옷 추천을 지원한다. 재비교에서는 입력값을 다시 전송하지 않고 회원 소유의 활성 상품에서 대분류와 사이즈별 실측을 읽는다.
 
 하의 허리 단면은 `measurements`에서 일반 `waistWidthCm` 또는 밴딩 `waistMinCm`·`waistMaxCm` 두 값으로 받는다. PATCH는 생략과 삭제를 구분해 합친 뒤 검사한다. 예를 들어 일반에서 밴딩으로 바꿀 때는 `{"measurements":{"waistWidthCm":null,"waistMinCm":32,"waistMaxCm":45}}`를 보낸다.
 
