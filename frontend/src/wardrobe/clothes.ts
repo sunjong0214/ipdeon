@@ -1,3 +1,4 @@
+import type { ProductDetail } from './savedProduct'
 import type { ClothingPatch } from './clothingChanges'
 
 export type Category = 'TOP' | 'BOTTOM'
@@ -52,8 +53,20 @@ export async function readClothing(id: number, signal: AbortSignal) {
   return { status: 'ready', item } as const
 }
 
+export type PurchaseInput = ClothingInput & { source: { savedProductId: number, sizeId: number } }
+
+export function purchaseInput(product: ProductDetail, size: ProductDetail['sizes'][number]): PurchaseInput {
+  return {
+    name: [...product.name].length <= 100 ? product.name : '',
+    category: product.category, brand: product.brand, productUrl: product.productUrl,
+    sizeLabel: size.sizeLabel, measurements: { ...size.measurements },
+    fitStatus: 'UNRATED', dissatisfactionReason: null,
+    source: { savedProductId: product.id, sizeId: size.id },
+  }
+}
+
 export type ClothingCommand =
-  | { method: 'POST', input: ClothingInput, image?: File }
+  | { method: 'POST', input: ClothingInput | PurchaseInput, image?: File }
   | { method: 'PATCH', id: number, input: ClothingPatch, image?: File }
   | { method: 'DELETE', id: number }
 
@@ -79,7 +92,7 @@ export async function writeClothing(command: ClothingCommand, csrfToken: string)
   })
   if (response.status === 401) return { status: 'expired' } as const
   if (response.status === 403) return { status: 'refresh' } as const
-  if (response.status === 404 && method !== 'POST') return { status: 'missing' } as const
+  if (response.status === 404 && (method !== 'POST' || 'source' in command.input)) return { status: 'missing' } as const
   if (response.status === 413 || response.status === 415) {
     const image = response.status === 413 ? '5MB 이하의 사진을 선택해 주세요.' : '올바른 JPEG, PNG, WebP 사진을 선택해 주세요.'
     return { status: 'invalid', errors: { image } } as const

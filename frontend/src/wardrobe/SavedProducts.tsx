@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CategoryFilters, filters, type Filter } from './CategoryFilters'
+import { ClothingForm } from './ClothingForm'
+import { PurchaseSizeDialog } from './PurchaseSizeDialog'
+import type { PurchaseInput } from './clothes'
+import { useWriteClothing } from './useClothes'
 import { ClothingPhoto } from './ClothingPhoto'
 import { parts, valueText } from './measurements'
 import { SavedComparison } from './SavedComparison'
@@ -14,26 +18,30 @@ type Props = {
   initialId?: number
   csrfToken: string
   onRefresh: () => Promise<void>
+  onPurchased: (id: number) => void
   onManaging: (active: boolean) => void
   onChange: (id: number, name?: string) => void
   onExpired: () => void
   onBack: () => void
 }
 
-export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToken, onRefresh, onManaging }: Props) {
+export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToken, onRefresh, onManaging, onPurchased }: Props) {
   const [id, setId] = useState(initialId)
   const [filter, setFilter] = useState<Filter>('ALL')
   const client = useQueryClient()
   const [notice, setNotice] = useState('')
   const [comparing, setComparing] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [purchase, setPurchase] = useState<PurchaseInput>()
+  const write = useWriteClothing(csrfToken, true)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    onManaging(editing || pending)
+    onManaging(editing || pending || !!purchase)
     return () => onManaging(false)
-  }, [editing, pending, onManaging])
+  }, [editing, pending, purchase, onManaging])
 
   const query = useQuery({
     queryKey: ['saved-products', id ?? 'list'],
@@ -46,6 +54,8 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
     setId(next)
     setComparing(false)
     setEditing(false)
+    setPicking(false)
+    setPurchase(undefined)
     setNotice('')
     setError('')
     window.scrollTo(0, 0)
@@ -96,6 +106,16 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
     }
   }
 
+  if (purchase) {
+    return <ClothingForm purchase={purchase} write={write} onExpired={onExpired} onRefresh={onRefresh}
+      onCancel={() => show(id)} onSaved={item => onPurchased(item.id)}
+      onMissing={() => {
+        show(id)
+        setNotice('선택한 사이즈를 찾을 수 없어요. 상품 정보를 다시 확인해 주세요.')
+        void query.refetch()
+      }} />
+  }
+
   if (comparing && data?.status === 'detail') {
     return <SavedComparison product={data.product} csrfToken={csrfToken} onExpired={onExpired} onRefresh={onRefresh}
       onBack={() => { show(data.product.id); void query.refetch() }}
@@ -127,10 +147,19 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
       {data?.status === 'list' && <ProductList items={data.items} filter={filter} onChange={setFilter} onSelect={show} />}
       {query.isSuccess && !query.isFetching && data?.status === 'detail' && <>
         {data.product.sizes.length > 0 && (
-          <button type="button" disabled={pending} onClick={() => {
-            setComparing(true)
-            window.scrollTo(0, 0)
-          }} className="mt-5 w-full cursor-pointer rounded-xl bg-primary px-4 py-3 font-bold text-white">다시 비교하기</button>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <button type="button" disabled={pending} onClick={() => {
+              setComparing(true)
+              window.scrollTo(0, 0)
+            }} className="cursor-pointer rounded-xl bg-primary px-4 py-3 font-bold text-white">다시 비교하기</button>
+            <button type="button" disabled={pending} className={secondary} onClick={() => setPicking(true)}>내 옷장에 등록하기</button>
+            {picking && <PurchaseSizeDialog product={data.product} onCancel={() => setPicking(false)}
+              onChoose={input => {
+                setPicking(false)
+                setPurchase(input)
+                window.scrollTo(0, 0)
+              }} />}
+          </div>
         )}
         <Details product={data.product} />
         {error && <p role="alert" className="mt-4 text-red-800">{error}</p>}

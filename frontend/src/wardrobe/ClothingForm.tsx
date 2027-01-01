@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { fits, reasons, type Category, type ClothingInput, type ClothingDetails, type FieldErrors, type Reason } from './clothes'
+import { fits, reasons, type Category, type ClothingInput, type PurchaseInput, type ClothingDetails, type FieldErrors, type Reason } from './clothes'
 import type { useWriteClothing } from './useClothes'
 import { clothingChanges } from './clothingChanges'
 import { MeasurementFields } from './MeasurementFields'
@@ -8,6 +8,7 @@ import { ClothingPhotoField, type PhotoChoice } from './ClothingPhoto'
 
 type Props = {
   original?: ClothingDetails
+  purchase?: PurchaseInput
   onMissing: () => void
   write: ReturnType<typeof useWriteClothing>
   onCancel: () => void
@@ -20,16 +21,17 @@ const section = 'rounded-2xl border border-border bg-white p-5 sm:p-7'
 const input = 'mt-2 block h-12 w-full rounded-xl border border-border bg-white px-3 text-base font-normal outline-primary aria-invalid:border-red-700'
 const choice = 'min-h-12 flex-1 cursor-pointer rounded-xl border border-border p-2 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-primary'
 
-export function ClothingForm({ original, onMissing, write, onCancel, onSaved, onExpired, onRefresh }: Props) {
+export function ClothingForm({ original, purchase, onMissing, write, onCancel, onSaved, onExpired, onRefresh }: Props) {
+  const initial = original ?? purchase
   const [photo, setPhoto] = useState<PhotoChoice>('keep')
-  const [category, setCategory] = useState<Category | undefined>(original?.category)
+  const [category, setCategory] = useState<Category | undefined>(initial?.category)
   const [cm, setCm] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(original?.measurements ?? {}).map(([key, value]) => [key, String(value)])))
-  const [fit, setFit] = useState<ClothingInput['fitStatus']>(original?.fitStatus ?? 'UNRATED')
-  const [reason, setReason] = useState<Reason | null>(original?.dissatisfactionReason ?? null)
+    Object.fromEntries(Object.entries(initial?.measurements ?? {}).map(([key, value]) => [key, String(value)])))
+  const [fit, setFit] = useState<ClothingInput['fitStatus']>(initial?.fitStatus ?? 'UNRATED')
+  const [reason, setReason] = useState<Reason | null>(initial?.dissatisfactionReason ?? null)
   const [fields, setFields] = useState({
-    name: original?.name ?? '', brand: original?.brand ?? '',
-    sizeLabel: original?.sizeLabel ?? '', productUrl: original?.productUrl ?? '',
+    name: initial?.name ?? '', brand: initial?.brand ?? '',
+    sizeLabel: initial?.sizeLabel ?? '', productUrl: initial?.productUrl ?? '',
   })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [notice, setNotice] = useState('')
@@ -60,6 +62,7 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
     const name = text('name')
     const invalid: FieldErrors = {}
     if (!name) invalid.name = '옷 이름을 입력해 주세요.'
+    if (purchase && [...name].length > 100) invalid.name = '옷 이름을 100자 이내로 입력해 주세요.'
     if (!category) invalid.category = '상의 또는 하의를 선택해 주세요.'
     const measurements = parseMeasurements(cm, invalid)
     const input: ClothingInput | undefined = category && {
@@ -87,7 +90,7 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
     try {
       const result = await write.mutateAsync(original && patch
         ? { method: 'PATCH', id: original.id, input: patch, image }
-        : { method: 'POST', input: values, image })
+        : { method: 'POST', input: purchase ? { ...values, source: purchase.source } : values, image })
       switch (result.status) {
         case 'saved': onSaved(result.item); break
         case 'missing': onMissing(); break
@@ -108,12 +111,18 @@ export function ClothingForm({ original, onMissing, write, onCancel, onSaved, on
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-3xl">
       <h1 className="text-3xl font-bold">{original ? '내 옷 수정' : '내 옷 등록'}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{original ? '바꾼 항목만 저장돼요.' : '옷 이름과 대분류만 입력해도 저장할 수 있어요.'}</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {purchase ? '구매한 사이즈의 정보를 불러왔어요. 수정해도 저장한 상품은 그대로예요.'
+          : original ? '바꾼 항목만 저장돼요.' : '옷 이름과 대분류만 입력해도 저장할 수 있어요.'}
+      </p>
       <fieldset disabled={write.isPending} className="mt-6 grid min-w-0 gap-5">
         <section className={section}>
           <h2 className="text-lg font-bold">기본 정보</h2>
           <label className="mt-5 block text-sm font-semibold">옷 이름 <span className="text-primary">(필수)</span>
             <input {...textField('name')} required placeholder="예: 회색 출근 니트" className={input} aria-invalid={!!errors.name} />
+            {purchase?.name === '' && !fields.name && <span className="mt-2 block font-normal text-muted-foreground">
+              상품명이 100자를 넘어요. 옷 이름을 100자 이내로 입력해 주세요.
+            </span>}
             {fieldError('name')}
           </label>
           <fieldset className="mt-5">

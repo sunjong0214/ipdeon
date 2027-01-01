@@ -65,6 +65,16 @@ class ProductRepositoryAdapter implements ProductRepository {
     }
 
     @Override
+    public boolean lockPurchaseSource(long memberId, long productId, long sizeId) {
+        // 상품 수정·삭제와 같은 순서로 부모부터 잠가 등록이 끝날 때까지 원본을 유지한다.
+        if (lockActive(memberId, productId).isEmpty()) return false;
+        return em.createQuery("""
+                select s from ProductSizeEntity s where s.savedProductId = :product and s.id = :size
+                """, ProductSizeEntity.class).setParameter("product", productId).setParameter("size", sizeId)
+                .setLockMode(LockModeType.PESSIMISTIC_READ).getSingleResultOrNull() != null;
+    }
+
+    @Override
     public void editSizes(long productId, boolean categoryChanged, Set<Long> removed,
                           Map<Long, ProductSize> changed, List<ProductSize> added) {
         var ids = new HashSet<>(removed);

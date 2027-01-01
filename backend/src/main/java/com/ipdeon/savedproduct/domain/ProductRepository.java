@@ -15,6 +15,7 @@ public interface ProductRepository {
     }
 
     Optional<Locked> lockActive(long memberId, long productId);
+    boolean lockPurchaseSource(long memberId, long productId, long sizeId);
     void editSizes(long productId, boolean categoryChanged, Set<Long> removed,
                    Map<Long, ProductSize> changed, List<ProductSize> added);
 

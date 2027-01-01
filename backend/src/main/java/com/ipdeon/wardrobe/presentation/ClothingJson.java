@@ -40,6 +40,16 @@ public class ClothingJson {
         }
     }
 
+    public static class PositiveId extends ValueDeserializer<Long> {
+        @Override
+        public Long deserialize(JsonParser parser, DeserializationContext context) {
+            if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT) || parser.getLongValue() < 1) {
+                throw new InvalidClothing(parser.currentName(), "ID는 양의 정수여야 해요.");
+            }
+            return parser.getLongValue();
+        }
+    }
+
     public static class StrictBoolean extends ValueDeserializer<Boolean> {
         @Override
         public Boolean deserialize(JsonParser parser, DeserializationContext context) {
