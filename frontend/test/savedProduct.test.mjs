@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { priceText, productInput, readProducts, saveProduct } from '../src/wardrobe/savedProduct.ts'
+import { changeProduct, priceText, productInput, readProducts, saveProduct } from '../src/wardrobe/savedProduct.ts'
 
 const request = {
   category: 'BOTTOM',
@@ -74,4 +74,34 @@ test('상세 404와 세션 만료를 구분하고 잘못된 응답은 표시하�
   fetch.mock.mockImplementation(async () => Response.json({ id: 43, sizes: [] }))
   await assert.rejects(readProducts(42, signal))
   await assert.rejects(readProducts(undefined, signal))
+})
+
+test('상품 수정은 사진과 변경분을 한 요청에 담고 수정한 상세를 반환한다', async t => {
+  const patch = { price: 0, sizes: [{ id: 21, measurements: { waistWidthCm: null, waistMinCm: 32, waistMaxCm: 45 } }], deletedSizeIds: [22] }
+  const photo = new File(['image'], 'pants.png', { type: 'image/png' })
+  const product = { id: 42, sizes: request.sizes }
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    assert.equal(options.method, 'PATCH')
+    assert.equal(path, '/api/v1/saved-products/42')
+    assert.equal(options.headers.get('X-CSRF-TOKEN'), 'token')
+    assert.equal(options.body.get('image').name, photo.name)
+    assert.deepEqual(JSON.parse(await options.body.get('data').text()), patch)
+    return Response.json(product)
+  })
+  assert.deepEqual(await changeProduct(42, 'token', { patch, photo }), { status: 'updated', product })
+})
+
+test('상품 삭제는 204만 성공으로 처리하고 실패해도 자동으로 재전송하지 않는다', async t => {
+  const responses = [204, 401, 403, 404, 500]
+  const fetch = t.mock.method(globalThis, 'fetch', async (path, options) => {
+    assert.equal(options.method, 'DELETE')
+    assert.equal(path, '/api/v1/saved-products/42')
+    assert.equal(new Headers(options.headers).get('X-CSRF-TOKEN'), 'token')
+    return new Response(null, { status: responses.shift() })
+  })
+  for (const status of ['deleted', 'expired', 'refresh', 'missing']) {
+    assert.equal((await changeProduct(42, 'token', 'delete')).status, status)
+  }
+  await assert.rejects(changeProduct(42, 'token', 'delete'))
+  assert.equal(fetch.mock.callCount(), 5)
 })

@@ -15,11 +15,12 @@ import org.hibernate.type.SqlTypes;
 
 import com.ipdeon.common.persistence.BaseTimeEntity;
 import com.ipdeon.savedproduct.domain.Product;
+import com.ipdeon.savedproduct.domain.ProductRepository;
 import com.ipdeon.wardrobe.domain.Category;
 
 @Entity
 @Table(name = "saved_products")
-class SavedProductEntity extends BaseTimeEntity {
+class SavedProductEntity extends BaseTimeEntity implements ProductRepository.Locked {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -39,6 +40,21 @@ class SavedProductEntity extends BaseTimeEntity {
 
     SavedProductEntity(long memberId, Product product, String imageKey) {
         this.memberId = memberId;
+        apply(product, imageKey, false);
+    }
+
+    @Override
+    public String imageKey() { return imageKey; }
+
+    @Override
+    public void delete() {
+        deletedAt = LocalDateTime.now();
+        imageKey = null;
+    }
+
+    @Override
+    public void apply(Product product, String imageKey, boolean sizesChanged) {
+        if (sizesChanged) markUpdated();
         this.name = product.name();
         this.category = product.category();
         this.brand = product.brand();

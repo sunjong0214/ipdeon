@@ -40,6 +40,15 @@ public class ClothingJson {
         }
     }
 
+    public static class StrictBoolean extends ValueDeserializer<Boolean> {
+        @Override
+        public Boolean deserialize(JsonParser parser, DeserializationContext context) {
+            if (parser.hasToken(JsonToken.VALUE_TRUE)) return true;
+            if (parser.hasToken(JsonToken.VALUE_FALSE)) return false;
+            return context.reportInputMismatch(Boolean.class, "Expected boolean");
+        }
+    }
+
     public static class Centimeters extends ValueDeserializer<BigDecimal> {
         @Override
         public BigDecimal deserialize(JsonParser parser, DeserializationContext context) {

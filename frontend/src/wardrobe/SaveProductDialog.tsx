@@ -3,19 +3,13 @@ import { ClothingPhotoField, type PhotoChoice } from './ClothingPhoto'
 import type { ComparisonProps } from './ComparisonHome'
 import type { FieldErrors } from './clothes'
 import type { Request } from './comparison'
+import { ProductInfoFields } from './ProductInfoFields'
 import { saveProduct, type ProductFields } from './savedProduct'
 
 type Props = Pick<ComparisonProps, 'csrfToken' | 'onRefresh' | 'onExpired'> & {
   request: Request
   onClose: (savedProduct?: { id: number, name: string }) => void
 }
-
-const fields = [
-  ['name', '상품명', '예시 와이드 데님 팬츠'],
-  ['brand', '브랜드', '브랜드명'],
-  ['price', '가격(원)', '예시 59000'],
-  ['productUrl', '상품 URL', 'https://'],
-] as const
 
 export function SaveProductDialog({ request, csrfToken, onRefresh, onExpired, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -69,19 +63,11 @@ export function SaveProductDialog({ request, csrfToken, onRefresh, onExpired, on
           <p className="mt-1 wrap-anywhere">{request.sizes.map(size => size.sizeLabel || '미입력').join(' / ')}</p>
         </div>
         <fieldset disabled={pending} className="mt-5 grid min-w-0 grid-cols-2 gap-4">
-          {fields.map(([key, label, placeholder]) => (
-            <label key={key} className={`min-w-0 text-sm font-semibold ${key === 'name' || key === 'productUrl' ? 'col-span-2' : ''}`}>{label} <span className="font-normal text-muted-foreground">{key === 'name' ? '(필수)' : '(선택)'}</span>
-              <input className="mt-1 block h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-primary"
-                name={key} required={key === 'name'} placeholder={placeholder} value={values[key]}
-                inputMode={key === 'price' ? 'numeric' : key === 'productUrl' ? 'url' : 'text'}
-                aria-invalid={!!errors[key]} onChange={event => {
-                  setValues({ ...values, [key]: event.target.value })
-                  setErrors({ ...errors, [key]: '' })
-                  setMessage('')
-                }} />
-              {errors[key] && <span className="mt-1 block text-red-800">{errors[key]}</span>}
-            </label>
-          ))}
+          <ProductInfoFields values={values} errors={errors} onChange={(key, value) => {
+            setValues({ ...values, [key]: value })
+            setErrors({ ...errors, [key]: '' })
+            setMessage('')
+          }} />
           <div className="col-span-2">
             <ClothingPhotoField title="상품 사진" category={request.category} current={null} choice={photo}
               onChange={choice => { setPhoto(choice); setErrors({ ...errors, image: '' }); setMessage('') }} error={errors.image} />

@@ -1,24 +1,38 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CategoryFilters, filters, type Filter } from './CategoryFilters'
 import { ClothingPhoto } from './ClothingPhoto'
 import { parts, valueText } from './measurements'
-import { priceText, readProducts, type ProductDetail, type ProductSummary } from './savedProduct'
+import { ProductEditForm } from './ProductEditForm'
+import { changeProduct, type ProductAction, priceText, readProducts, type ProductDetail, type ProductSummary } from './savedProduct'
 
 const secondary = 'cursor-pointer rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold hover:border-primary'
 const panel = 'mt-6 rounded-2xl border border-border bg-white p-5'
 
 type Props = {
   initialId?: number
-  onMissing: (id: number) => void
+  csrfToken: string
+  onRefresh: () => Promise<void>
+  onManaging: (active: boolean) => void
+  onChange: (id: number, name?: string) => void
   onExpired: () => void
   onBack: () => void
 }
 
-export function SavedProducts({ initialId, onMissing, onExpired, onBack }: Props) {
+export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToken, onRefresh, onManaging }: Props) {
   const [id, setId] = useState(initialId)
   const [filter, setFilter] = useState<Filter>('ALL')
-  const [missing, setMissing] = useState(false)
+  const client = useQueryClient()
+  const [notice, setNotice] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    onManaging(editing || pending)
+    return () => onManaging(false)
+  }, [editing, pending, onManaging])
+
   const query = useQuery({
     queryKey: ['saved-products', id ?? 'list'],
     queryFn: ({ signal }) => readProducts(id, signal),
@@ -28,34 +42,92 @@ export function SavedProducts({ initialId, onMissing, onExpired, onBack }: Props
 
   function show(next?: number) {
     setId(next)
-    setMissing(false)
+    setEditing(false)
+    setNotice('')
+    setError('')
     window.scrollTo(0, 0)
   }
 
   useEffect(() => {
     if (data?.status === 'expired') onExpired()
     if (data?.status === 'missing' && id !== undefined) {
-      onMissing(id)
-      setId(undefined)
-      setMissing(true)
+      onChange(id)
+      show()
+      setNotice('대상을 찾을 수 없어요.')
     }
-  }, [data, id, onExpired, onMissing])
+  }, [data, id, onExpired, onChange])
+
+  async function save(action: ProductAction) {
+    if (pending || id === undefined || data?.status !== 'detail') return
+    if (action === 'delete' && !window.confirm('‘' + data.product.name + '’ 상품을 삭제할까요? 사이즈와 사진은 복구할 수 없어요. 내 옷장에 등록한 옷은 유지돼요.')) return
+    setPending(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await changeProduct(id, csrfToken, action)
+      if (result.status === 'expired') return onExpired()
+      if (result.status === 'refresh') {
+        await onRefresh()
+        setError('로그인 정보를 다시 확인했어요. 다시 시도해 주세요.')
+        return
+      }
+      if (result.status === 'invalid') {
+        setError(Object.values(result.errors)[0] ?? '입력한 정보를 확인해 주세요.')
+        return result.errors
+      }
+      client.removeQueries({ queryKey: ['saved-products', 'list'] })
+      if (result.status === 'deleted' || result.status === 'missing') {
+        onChange(id)
+        show()
+        setNotice(result.status === 'deleted' ? '상품을 삭제했어요.' : '대상을 찾을 수 없어요.')
+      } else {
+        client.setQueryData(['saved-products', id], { status: 'detail', product: result.product })
+        onChange(id, result.product.name)
+        show(id)
+        setNotice('수정 내용을 저장했어요.')
+      }
+    } catch {
+      setError('변경 결과를 확인하지 못했어요. 저장한 상품을 다시 확인해 주세요.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (editing && data?.status === 'detail') {
+    return <ProductEditForm product={data.product} pending={pending} message={error}
+      onSave={save} onClearError={() => setError('')} onCancel={() => show(id)} />
+  }
 
   return (
     <section className={id === undefined ? '' : 'mx-auto max-w-3xl'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {id === undefined ? <h1 className="text-3xl font-bold tracking-tight">저장한 상품</h1> :
-          <button type="button" className={secondary} onClick={() => show()}>목록으로</button>}
-        <button type="button" className={secondary} onClick={onBack}>비교로 돌아가기</button>
+          <button type="button" className={secondary} disabled={pending} onClick={() => show()}>목록으로</button>}
+        <button type="button" className={secondary} disabled={pending} onClick={onBack}>비교로 돌아가기</button>
       </div>
-      {missing && <p role="status" className="mt-4 rounded-xl bg-muted p-4">대상을 찾을 수 없어요.</p>}
+      {notice && <p role="status" className="mt-4 rounded-xl bg-muted p-4">{notice}</p>}
       {query.isPending && <p role="status" className={panel}>상품을 불러오고 있어요.</p>}
       {query.isError && <div role="alert" className={panel}>
         <p className="mb-3">저장한 상품을 불러오지 못했어요.</p>
         <button type="button" className={secondary} onClick={() => void query.refetch()}>다시 시도</button>
       </div>}
       {data?.status === 'list' && <ProductList items={data.items} filter={filter} onChange={setFilter} onSelect={show} />}
-      {data?.status === 'detail' && <Details product={data.product} />}
+      {data?.status === 'detail' && <>
+        <Details product={data.product} />
+        {error && <p role="alert" className="mt-4 text-red-800">{error}</p>}
+        <div className="mt-6 flex gap-3">
+          <button type="button" className={secondary + ' text-red-800'} disabled={pending}
+            onClick={() => void save('delete')}>{pending ? '삭제 중…' : '상품 삭제'}</button>
+          <button type="button" disabled={pending} onClick={() => {
+            setEditing(true)
+            setError('')
+            setNotice('')
+            window.scrollTo(0, 0)
+          }} className="flex-1 cursor-pointer rounded-xl bg-primary px-4 py-3 font-bold text-white">
+            {data.product.sizes.length ? '상품 수정' : '상품 수정 · 사이즈 추가'}
+          </button>
+        </div>
+      </>}
     </section>
   )
 }

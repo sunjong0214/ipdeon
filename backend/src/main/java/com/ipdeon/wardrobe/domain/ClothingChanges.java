@@ -7,7 +7,7 @@ public record ClothingChanges(Field<String> name, Field<Category> category, Fiel
                               Field<String> sizeLabel, Field<String> productUrl, Map<String, BigDecimal> measurements,
                               Field<FitStatus> fitStatus, Field<DissatisfactionReason> dissatisfactionReason) {
     public record Field<T>(boolean present, T value) {
-        T or(T current) {
+        public T or(T current) {
             return present ? value : current;
         }
     }

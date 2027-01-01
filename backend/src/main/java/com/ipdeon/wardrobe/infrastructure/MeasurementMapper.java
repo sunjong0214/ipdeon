@@ -70,18 +70,30 @@ public final class MeasurementMapper {
         return fromRows(category, rows.stream().map(ClothingMeasurementEntity::toRow).toList());
     }
 
+    private static Part supportedPart(Category category, Row row) {
+        for (var part : Part.values()) {
+            if (!part.appliesTo(category) || !part.name().equals(row.part()) || !part.method.equals(row.method())) continue;
+            if ("DEFAULT".equals(row.condition()) && row.value() != null) return part;
+            if (part == Part.WAIST && "ELASTIC".equals(row.condition())
+                    && row.min() != null && row.max() != null) return part;
+        }
+        return null;
+    }
+
+    public static boolean supports(Category category, Row row) {
+        return supportedPart(category, row) != null;
+    }
+
     public static Measurement fromRows(Category category, List<Row> rows) {
         var values = new HashMap<String, BigDecimal>();
         for (var row : rows) {
-            for (var part : Part.values()) {
-                if (!part.appliesTo(category) || !part.name().equals(row.part()) || !part.method.equals(row.method())) continue;
-                if ("DEFAULT".equals(row.condition()) && row.value() != null) {
-                    values.put(part.field, row.value());
-                } else if (part == Part.WAIST && "ELASTIC".equals(row.condition())
-                        && row.min() != null && row.max() != null) {
-                    values.put("waistMinCm", row.min());
-                    values.put("waistMaxCm", row.max());
-                }
+            var part = supportedPart(category, row);
+            if (part == null) continue;
+            if ("DEFAULT".equals(row.condition())) {
+                values.put(part.field, row.value());
+            } else {
+                values.put("waistMinCm", row.min());
+                values.put("waistMaxCm", row.max());
             }
         }
         return Measurement.from(category, values);

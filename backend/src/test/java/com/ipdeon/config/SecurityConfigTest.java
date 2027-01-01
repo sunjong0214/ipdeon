@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.ipdeon.comparison.application.ComparisonService;
 import com.ipdeon.savedproduct.application.ProductQueryService;
 import com.ipdeon.savedproduct.application.ProductService;
+import com.ipdeon.savedproduct.application.ProductDeleteService;
+import com.ipdeon.savedproduct.application.ProductUpdateService;
 import com.ipdeon.sizechart.application.SizeChartRecognitionService;
 import com.ipdeon.sizechart.application.ChartReader;
 import com.ipdeon.sizechart.application.DailyQuota;
@@ -48,6 +50,12 @@ class SecurityConfigTest {
 
     @MockitoBean
     ProductService products;
+
+    @MockitoBean
+    ProductUpdateService productUpdates;
+
+    @MockitoBean
+    ProductDeleteService productDeletes;
 
     @MockitoBean
     ProductQueryService productQueries;

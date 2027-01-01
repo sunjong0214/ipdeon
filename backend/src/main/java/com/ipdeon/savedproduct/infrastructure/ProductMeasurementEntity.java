@@ -32,6 +32,10 @@ class ProductMeasurementEntity {
 
     ProductMeasurementEntity(long productSizeId, Row row) {
         this.productSizeId = productSizeId;
+        apply(row);
+    }
+
+    void apply(Row row) {
         part = row.part();
         method = row.method();
         measurementCondition = row.condition();
@@ -39,6 +43,8 @@ class ProductMeasurementEntity {
         minCm = row.min();
         maxCm = row.max();
     }
+
+    long sizeId() { return productSizeId; }
 
     Row toRow() {
         return new Row(part, method, measurementCondition, valueCm, minCm, maxCm);

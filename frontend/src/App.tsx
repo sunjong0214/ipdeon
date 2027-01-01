@@ -67,6 +67,7 @@ function Brand() {
 type SignedIn = Pick<ReturnType<typeof useSession>, 'endSession' | 'signOut' | 'loggingOut' | 'notice' | 'refreshSession'> & Session
 
 function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, refreshSession }: SignedIn) {
+  const [managingProduct, setManagingProduct] = useState(false)
   const [wardrobe, setWardrobe] = useState(false)
   const [draft, setDraft] = useState<Draft>({ category: 'TOP', rows: [{ sizeLabel: '', values: {} }] })
   const [selectedId, setSelectedId] = useState<number>()
@@ -118,7 +119,7 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, re
     <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
       <header className="flex min-h-18 items-center justify-between gap-2 border-b border-border">
         <Brand />
-        {!form && <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0">
+        {!form && !managingProduct && <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0">
           <button type="button" aria-pressed={!wardrobe} className={tab} onClick={() => openTab(false)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
               <path d="m3 15 12-12 6 6-12 12-6-6Zm3-3 3 3m0-6 2 2m1-5 3 3" />
@@ -132,7 +133,7 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, re
             내 옷장
           </button>
         </nav>}
-        <Account provider={provider} loggingOut={loggingOut} signOut={signOut} disabled={write.isPending} />
+        <Account provider={provider} loggingOut={loggingOut} signOut={signOut} disabled={write.isPending || managingProduct} />
       </header>
       {notice && <p role="alert" className="mt-4 text-red-800">{notice}</p>}
       <main className="py-8 md:py-12">
@@ -163,9 +164,9 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, re
           <WardrobePage items={clothes.data} onCreate={() => startForm('create')}
             onSelect={id => { setMessage(''); setSelectedId(id); window.scrollTo(0, 0) }} />
         ) : (
-          <ComparisonHome items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')}
+          <ComparisonHome onManagingProduct={setManagingProduct} items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')}
             draft={draft} setDraft={setDraft} csrfToken={csrfToken} onExpired={endSession}
-            onRefresh={() => refreshSession('로그인 상태를 다시 확인했어요. 다시 비교해 주세요.')} />
+            onRefresh={() => refreshSession('로그인 상태를 다시 확인했어요. 다시 시도해 주세요.')} />
         )}
       </main>
     </div>

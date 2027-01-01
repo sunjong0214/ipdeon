@@ -24,5 +24,11 @@ class ProductSizeEntity extends BaseTimeEntity {
         this.sizeLabel = sizeLabel;
     }
 
+    String label() { return sizeLabel; }
+
+    void rename(String label) { sizeLabel = label; }
+
+    void measurementsChanged() { markUpdated(); }
+
     long id() { return id; }
 }

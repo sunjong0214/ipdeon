@@ -25,6 +25,16 @@ export function productInput(request: Request, fields: ProductFields) {
 export async function saveProduct(request: Request, fields: ProductFields, csrfToken: string, photo?: File) {
   const { errors, input } = productInput(request, fields)
   if (Object.keys(errors).length) return { status: 'invalid', errors } as const
+  const response = await sendProduct('/api/v1/saved-products', 'POST', input, csrfToken, photo)
+  const failure = await writeError(response)
+  if (failure) return failure
+  if (response.status !== 201) throw new Error('상품 저장 실패')
+  const product = await response.json()
+  if (!Number.isSafeInteger(product?.id) || product.id < 1) throw new Error('상품 저장 응답 오류')
+  return { status: 'saved', id: product.id as number, name: input.name } as const
+}
+
+function sendProduct(path: string, method: 'POST' | 'PATCH', input: object, csrfToken: string, photo?: File) {
   const headers = new Headers({ 'X-CSRF-TOKEN': csrfToken })
   const data = JSON.stringify(input)
   let body: string | FormData
@@ -36,9 +46,11 @@ export async function saveProduct(request: Request, fields: ProductFields, csrfT
     headers.set('Content-Type', 'application/json')
     body = data
   }
-  const response = await fetch('/api/v1/saved-products', {
-    method: 'POST', headers, body, signal: AbortSignal.timeout(photo ? 30000 : 5000),
-  })
+  return fetch(path, { method, headers, body, signal: AbortSignal.timeout(photo ? 30000 : 5000) })
+}
+
+async function writeError(response: Response) {
+  const errors: FieldErrors = {}
   if (response.status === 401) return { status: 'expired' } as const
   if (response.status === 403) return { status: 'refresh' } as const
   if (response.status === 413 || response.status === 415) {
@@ -50,10 +62,6 @@ export async function saveProduct(request: Request, fields: ProductFields, csrfT
     for (const { field, message } of problem.errors ?? []) errors[field] = message
     return { status: 'invalid', errors } as const
   }
-  if (response.status !== 201) throw new Error('상품 저장 실패')
-  const product = await response.json()
-  if (!Number.isSafeInteger(product?.id) || product.id < 1) throw new Error('상품 저장 응답 오류')
-  return { status: 'saved', id: product.id as number, name: input.name } as const
 }
 
 type Product = {
@@ -86,8 +94,27 @@ export async function readProducts(id: number | undefined, signal: AbortSignal) 
     }
     return { status: 'list', items: data.items as ProductSummary[] } as const
   }
+  return { status: 'detail', product: checkedDetail(id, data) } as const
+}
+
+function checkedDetail(id: number, data: ProductDetail) {
   if (data?.id !== id || !Array.isArray(data.sizes) || !data.sizes.every((s: Size) => s?.measurements)) {
     throw new Error('저장 상품 상세 응답 오류')
   }
-  return { status: 'detail', product: data as ProductDetail } as const
+  return data
+}
+
+export type ProductAction = { patch: object, photo?: File } | 'delete'
+
+export async function changeProduct(id: number, csrfToken: string, edit: ProductAction) {
+  const path = '/api/v1/saved-products/' + id
+  const response = edit !== 'delete'
+    ? await sendProduct(path, 'PATCH', edit.patch, csrfToken, edit.photo)
+    : await fetch(path, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrfToken }, signal: AbortSignal.timeout(5000) })
+  if (response.status === 404) return { status: 'missing' } as const
+  const failure = await writeError(response)
+  if (failure) return failure
+  if (edit === 'delete' && response.status === 204) return { status: 'deleted' } as const
+  if (edit === 'delete' || response.status !== 200) throw new Error('상품 변경 실패')
+  return { status: 'updated', product: checkedDetail(id, await response.json()) } as const
 }

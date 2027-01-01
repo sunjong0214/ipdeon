@@ -12,7 +12,7 @@ public enum Category {
         this.parts = Set.of(parts);
     }
 
-    void requirePart(String part) {
+    public void requirePart(String part) {
         if (!part.equals("lengthCm") && !part.equals("hemWidthCm") && !parts.contains(part)) {
             throw new InvalidClothing("measurements." + part, "선택한 대분류에 없는 부위예요.");
         }
