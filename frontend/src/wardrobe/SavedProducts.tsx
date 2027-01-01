@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CategoryFilters, filters, type Filter } from './CategoryFilters'
 import { ClothingPhoto } from './ClothingPhoto'
 import { parts, valueText } from './measurements'
+import { SavedComparison } from './SavedComparison'
 import { ProductEditForm } from './ProductEditForm'
 import { changeProduct, type ProductAction, priceText, readProducts, type ProductDetail, type ProductSummary } from './savedProduct'
 
@@ -24,6 +25,7 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
   const [filter, setFilter] = useState<Filter>('ALL')
   const client = useQueryClient()
   const [notice, setNotice] = useState('')
+  const [comparing, setComparing] = useState(false)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -42,6 +44,7 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
 
   function show(next?: number) {
     setId(next)
+    setComparing(false)
     setEditing(false)
     setNotice('')
     setError('')
@@ -93,6 +96,16 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
     }
   }
 
+  if (comparing && data?.status === 'detail') {
+    return <SavedComparison product={data.product} csrfToken={csrfToken} onExpired={onExpired} onRefresh={onRefresh}
+      onBack={() => { show(data.product.id); void query.refetch() }}
+      onMissing={() => {
+        onChange(data.product.id)
+        show()
+        setNotice('대상을 찾을 수 없어요.')
+      }} />
+  }
+
   if (editing && data?.status === 'detail') {
     return <ProductEditForm product={data.product} pending={pending} message={error}
       onSave={save} onClearError={() => setError('')} onCancel={() => show(id)} />
@@ -106,13 +119,19 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
         <button type="button" className={secondary} disabled={pending} onClick={onBack}>비교로 돌아가기</button>
       </div>
       {notice && <p role="status" className="mt-4 rounded-xl bg-muted p-4">{notice}</p>}
-      {query.isPending && <p role="status" className={panel}>상품을 불러오고 있어요.</p>}
+      {query.isFetching && <p role="status" className={panel}>상품을 불러오고 있어요.</p>}
       {query.isError && <div role="alert" className={panel}>
         <p className="mb-3">저장한 상품을 불러오지 못했어요.</p>
         <button type="button" className={secondary} onClick={() => void query.refetch()}>다시 시도</button>
       </div>}
       {data?.status === 'list' && <ProductList items={data.items} filter={filter} onChange={setFilter} onSelect={show} />}
-      {data?.status === 'detail' && <>
+      {query.isSuccess && !query.isFetching && data?.status === 'detail' && <>
+        {data.product.sizes.length > 0 && (
+          <button type="button" disabled={pending} onClick={() => {
+            setComparing(true)
+            window.scrollTo(0, 0)
+          }} className="mt-5 w-full cursor-pointer rounded-xl bg-primary px-4 py-3 font-bold text-white">다시 비교하기</button>
+        )}
         <Details product={data.product} />
         {error && <p role="alert" className="mt-4 text-red-800">{error}</p>}
         <div className="mt-6 flex gap-3">
@@ -123,7 +142,7 @@ export function SavedProducts({ initialId, onChange, onExpired, onBack, csrfToke
             setError('')
             setNotice('')
             window.scrollTo(0, 0)
-          }} className="flex-1 cursor-pointer rounded-xl bg-primary px-4 py-3 font-bold text-white">
+          }} className={secondary + ' flex-1'}>
             {data.product.sizes.length ? '상품 수정' : '상품 수정 · 사이즈 추가'}
           </button>
         </div>
