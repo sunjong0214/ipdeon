@@ -152,19 +152,25 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, notice, re
                 className="mt-4 cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-white">다시 시도</button>
             </div>
           ) : <p role="status" className="py-20 text-center">옷 정보를 불러오고 있어요.</p>
-        ) : clothes.isError ? (
+        ) : clothes.isError && (!managingProduct || !clothes.data) ? (
           <div role="alert" className="py-20 text-center">
             <p>옷장을 불러오지 못했어요.</p>
             <button type="button" onClick={() => void clothes.refetch()}
               className="mt-4 cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-white">다시 시도</button>
           </div>
-        ) : !clothes.data || clothes.isFetching ? (
+        ) : !clothes.data || (clothes.isFetching && !managingProduct) ? (
           <p role="status" className="py-20 text-center text-muted-foreground">옷장을 불러오고 있어요.</p>
         ) : wardrobe ? (
           <WardrobePage items={clothes.data} onCreate={() => startForm('create')}
             onSelect={id => { setMessage(''); setSelectedId(id); window.scrollTo(0, 0) }} />
         ) : (
           <ComparisonHome onManagingProduct={setManagingProduct} items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')}
+            onPurchased={id => {
+              setWardrobe(true)
+              setSelectedId(id)
+              setMessage('내 옷장에 등록했어요.')
+              window.scrollTo(0, 0)
+            }}
             draft={draft} setDraft={setDraft} csrfToken={csrfToken} onExpired={endSession}
             onRefresh={() => refreshSession('로그인 상태를 다시 확인했어요. 다시 시도해 주세요.')} />
         )}

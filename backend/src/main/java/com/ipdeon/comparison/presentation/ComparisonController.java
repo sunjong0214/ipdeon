@@ -13,10 +13,6 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 import com.ipdeon.comparison.application.ComparisonService;
@@ -60,25 +56,15 @@ public class ComparisonController {
         @JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
         public List<SizeInput> sizes;
         @JsonSetter(nulls = Nulls.FAIL)
-        @JsonDeserialize(using = PositiveId.class)
+        @JsonDeserialize(using = ClothingJson.PositiveId.class)
         public Long savedProductId;
         @JsonSetter(nulls = Nulls.FAIL)
-        @JsonDeserialize(using = PositiveId.class)
+        @JsonDeserialize(using = ClothingJson.PositiveId.class)
         public Long referenceClothingId;
 
         @JsonAnySetter
         void unknown(String key, Object value) {
             throw new InvalidClothing(key, "비교에 사용할 수 없는 항목이에요.");
-        }
-    }
-
-    static class PositiveId extends ValueDeserializer<Long> {
-        @Override
-        public Long deserialize(JsonParser parser, DeserializationContext context) {
-            if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT) || parser.getLongValue() < 1) {
-                throw new InvalidClothing(parser.currentName(), "ID는 양의 정수여야 해요.");
-            }
-            return parser.getLongValue();
         }
     }
 }

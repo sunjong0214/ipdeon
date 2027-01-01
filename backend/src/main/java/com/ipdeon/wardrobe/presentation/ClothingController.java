@@ -63,7 +63,7 @@ public class ClothingController {
 
     private ResponseEntity<ClothingResponse> register(OAuth2User user, ClothingCreateRequest request, Photo photo) {
         var clothing = request.toDomain();
-        long id = registration.create(user.getAttribute("memberId"), clothing, photo);
+        long id = registration.create(user.getAttribute("memberId"), clothing, photo, request.purchaseSource());
         return ResponseEntity.created(URI.create("/api/v1/clothes/" + id)).cacheControl(CacheControl.noStore())
                 .body(ClothingResponse.from(id, new ClothingDetail(clothing, photo != null)));
     }

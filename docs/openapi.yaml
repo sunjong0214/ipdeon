@@ -776,7 +776,7 @@ components:
       type: object
       dependentSchemas:
         category: {$ref: '#/components/schemas/CategoryMeasurements'}
-      description: '옷 이름과 대분류가 필수다. 핏 평가는 기본 UNRATED. 구매 후 등록에서는 확인한 최종 표기와 실측도 전송한다.'
+      description: '옷 이름과 대분류가 필수다. 핏 평가는 기본 UNRATED. 구매 후 등록에서는 확인한 최종 표기와 실측도 전송한다. 미입력은 sizeLabel에 null, measurements에 빈 객체로 보낸다. 사진은 새로 첨부한 파일만 저장한다.'
       additionalProperties: false
       required: [name, category]
       properties:

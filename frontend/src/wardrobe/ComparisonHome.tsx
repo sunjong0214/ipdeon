@@ -14,6 +14,7 @@ export type ComparisonProps = {
   csrfToken: string
   onExpired: () => void
   onRefresh: () => Promise<void>
+  onPurchased: (id: number) => void
   onManagingProduct: (active: boolean) => void
   openWardrobe: () => void
   onCreate: () => void
@@ -33,7 +34,7 @@ export function ComparisonHome(props: ComparisonProps) {
       </div>
       {products !== undefined && (
         <SavedProducts initialId={products === 'list' ? undefined : products} onExpired={props.onExpired}
-          csrfToken={props.csrfToken} onRefresh={props.onRefresh} onManaging={props.onManagingProduct}
+          csrfToken={props.csrfToken} onRefresh={props.onRefresh} onManaging={props.onManagingProduct} onPurchased={props.onPurchased}
           onBack={() => navigate()} onChange={(id, name) => {
             if (props.draft.savedProduct?.id === id) {
               props.setDraft({ ...props.draft, savedProduct: name ? { id, name } : undefined })
