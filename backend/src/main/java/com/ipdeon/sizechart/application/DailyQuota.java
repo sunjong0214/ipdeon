@@ -22,6 +22,10 @@ public class DailyQuota {
         this.clock = clock.withZone(ZoneId.of("Asia/Seoul"));
     }
 
+    public synchronized void forget(long memberId) {
+        counts.remove(memberId);
+    }
+
     public synchronized void reserve(long memberId) {
         var today = LocalDate.now(clock);
         if (!today.equals(day)) {

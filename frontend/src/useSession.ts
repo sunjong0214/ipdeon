@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
-import { logout, readSession } from '@/auth'
+import { logout, readSession, withdrawAccount } from '@/auth'
 
 const sessionKey = ['session'] as const
 
@@ -10,6 +10,8 @@ export function useSession() {
   const [params, setParams] = useSearchParams()
   const [loginFailed, setLoginFailed] = useState(() => params.get('login') === 'failed')
   const [loggingOut, setLoggingOut] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
+  const [withdrawalMessage, setWithdrawalMessage] = useState('')
   const [notice, setNotice] = useState('')
   const session = useQuery({
     queryKey: sessionKey,
@@ -63,6 +65,27 @@ export function useSession() {
     }
   }
 
+  async function withdraw() {
+    if (!session.data || loggingOut || withdrawing) return
+    setWithdrawing(true)
+    setNotice('')
+    try {
+      const result = await withdrawAccount(session.data.csrfToken)
+      if (result === 'refresh') {
+        await refreshSession('로그인 정보를 다시 확인했어요. 탈퇴하려면 계정 메뉴에서 다시 확인해 주세요.')
+      } else {
+        endSession()
+        setWithdrawalMessage(result === 'completed' ? '입던 회원 탈퇴가 완료됐어요.' : '로그인이 만료되어 탈퇴 여부를 확인할 수 없어요.')
+      }
+    } catch {
+      const message = '탈퇴 완료 여부를 확인하지 못했어요. 요청을 다시 보내기 전에 계정 상태를 확인해 주세요.'
+      setWithdrawalMessage(message)
+      await refreshSession(message)
+    } finally {
+      setWithdrawing(false)
+    }
+  }
+
   const checking = session.isPending || session.isFetching
   const current = checking || session.isError ? null : session.data
   const message = session.isError ? '로그인 상태를 확인하지 못했어요. 카카오 또는 구글을 다시 선택해 주세요.'
@@ -72,5 +95,5 @@ export function useSession() {
     if (!current) clearAccount()
   }, [clearAccount, current])
 
-  return { current, checking, message, notice, loggingOut, signOut, endSession, refreshSession }
+  return { withdraw, withdrawing, withdrawalMessage, current, checking, message, notice, loggingOut, signOut, endSession, refreshSession }
 }

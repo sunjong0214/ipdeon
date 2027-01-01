@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
@@ -47,6 +50,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -55,6 +59,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.ipdeon.MySqlTest;
+import com.ipdeon.image.application.ImageStorage;
 import com.ipdeon.member.application.MemberLoginService;
 import com.ipdeon.member.domain.Member;
 import com.ipdeon.member.domain.MemberRepository;
@@ -62,6 +67,10 @@ import com.ipdeon.member.domain.Provider;
 import com.ipdeon.member.domain.SocialIdentity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "KAKAO_CLIENT_ID=kakao-test", "KAKAO_CLIENT_SECRET=test",
@@ -535,5 +544,170 @@ class SocialLoginIntegrationTest extends MySqlTest {
     private HttpRequest.Builder request(String path, String cookie) {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
         return cookie == null ? request : request.header("Cookie", cookie);
+    }
+
+    private HttpResponse<String> withdraw(String cookie, String token) throws Exception {
+        var req = request("/api/v1/me", cookie).header("X-CSRF-TOKEN", token).DELETE().build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test void S01() throws Exception {
+        var pc = google(UUID.randomUUID().toString(), "pc@example.org");
+        var result = withdraw(pc, csrf(get("/api/v1/me", pc)));
+        assertThat(result.statusCode()).as(result.body()).isEqualTo(204);
+        assertThat(result.body()).isEmpty();
+        assertThat(result.headers().allValues("Set-Cookie")).singleElement().asString().contains("Max-Age=0");
+    }
+
+    @Test void S02() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var pc = google(id, "pc@example.org");
+        var phone = google(id, "pc@example.org");
+        assertThat(withdraw(pc, csrf(get("/api/v1/me", pc))).statusCode()).isEqualTo(204);
+        for (var cookie : List.of(pc, phone)) {
+            assertThat(get("/api/v1/me", cookie).statusCode()).isEqualTo(401);
+            assertWardrobeUnauthorized(cookie);
+            assertThat(get("/api/v1/saved-products", cookie).statusCode()).isEqualTo(401);
+        }
+    }
+
+    @Test void S03() throws Exception {
+        String id = Long.toString(System.currentTimeMillis());
+        kakaoInfo = "{\"id\":" + id + ",\"email\":\"same@example.org\"}";
+        var kakao = finish(start("kakao"));
+        var google = google(id, "same@example.org");
+        long other = memberId(Provider.GOOGLE, id);
+        jdbc.update("INSERT INTO saved_products(member_id,name,category,created_at,updated_at) VALUES(?,'니트','TOP',NOW(),NOW())", other);
+        assertThat(withdraw(kakao, csrf(get("/api/v1/me", kakao))).statusCode()).isEqualTo(204);
+        assertThat(get("/api/v1/me", google).statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/saved-products", google).body()).contains("니트");
+    }
+
+    @Test void S04() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var first = google(id, "again@example.org");
+        var token = csrf(get("/api/v1/me", first));
+        assertThat(withdraw(first, token).statusCode()).isEqualTo(204);
+        var second = google(id, "again@example.org");
+        assertThat(withdraw(first, token).statusCode()).isEqualTo(401);
+        assertThat(get("/api/v1/me", second).statusCode()).isEqualTo(200);
+    }
+
+    @Test void R01() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var pc = google(id, "new@example.org");
+        long old = memberId(Provider.GOOGLE, id);
+        jdbc.update("INSERT INTO saved_products(member_id,name,category,created_at,updated_at) VALUES(?,'니트','TOP',NOW(),NOW())", old);
+        assertThat(withdraw(pc, csrf(get("/api/v1/me", pc))).statusCode()).isEqualTo(204);
+        var fresh = google(id, "new@example.org");
+        assertThat(memberId(Provider.GOOGLE, id)).isNotEqualTo(old);
+        for (String path : List.of("/api/v1/clothes", "/api/v1/saved-products")) {
+            var response = get(path, fresh);
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(response.body()).get("items").size()).isZero();
+        }
+    }
+
+    @Test void R02() throws Exception {
+        String id = Long.toString(System.currentTimeMillis());
+        kakaoInfo = "{\"id\":" + id + "}";
+        var pc = finish(start("kakao"));
+        long old = memberId(Provider.KAKAO, id);
+        var token = csrf(get("/api/v1/me", pc));
+        var create = request("/api/v1/clothes", pc).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"니트\",\"category\":\"TOP\"}")).build();
+        var path = header(client.send(create, HttpResponse.BodyHandlers.ofString()), "Location");
+        assertThat(withdraw(pc, token).statusCode()).isEqualTo(204);
+        var fresh = finish(start("kakao"));
+        assertThat(memberId(Provider.KAKAO, id)).isNotEqualTo(old);
+        assertThat(get(path, fresh).statusCode()).isEqualTo(404);
+    }
+
+    @Test void C02() throws Exception {
+        var pc = google(UUID.randomUUID().toString(), "twice@example.org");
+        var token = csrf(get("/api/v1/me", pc));
+        var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Integer> call = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return withdraw(pc, token).statusCode();
+            };
+            var first = pool.submit(call);
+            var second = pool.submit(call);
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 401);
+        }
+    }
+
+    @MockitoSpyBean
+    ImageStorage files;
+
+    @Test void C03() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var pc = google(id, "upload@example.org");
+        var phone = google(id, "upload@example.org");
+        var token = csrf(get("/api/v1/me", pc));
+        var otherToken = csrf(get("/api/v1/me", phone));
+        var entered = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var encoded = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(3, 3, BufferedImage.TYPE_INT_RGB), "jpg", encoded);
+        var key = new AtomicReference<String>();
+        doAnswer(call -> {
+            key.set(call.getArgument(0));
+            entered.countDown();
+            if (!resume.await(8, TimeUnit.SECONDS)) throw new IllegalStateException();
+            return call.callRealMethod();
+        }).when(files).save(anyString(), any());
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var upload = pool.submit(() -> upload("POST", "/api/v1/clothes", pc, token,
+                    "{\"name\":\"옷\",\"category\":\"TOP\"}", encoded.toByteArray()));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            var deletion = pool.submit(() -> withdraw(phone, otherToken));
+            try {
+                assertThatThrownBy(() -> deletion.get(250, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+            } finally {
+                resume.countDown();
+            }
+            assertThat(upload.get().statusCode()).isEqualTo(201);
+            assertThat(deletion.get().statusCode()).isEqualTo(204);
+            assertThat(imageDirectory.resolve(key.get())).doesNotExist();
+        }
+    }
+
+    @Test void C04() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var pc = google(id, "race@example.org");
+        var phone = google(id, "race@example.org");
+        var token = csrf(get("/api/v1/me", pc));
+        var otherToken = csrf(get("/api/v1/me", phone));
+        long member = memberId(Provider.GOOGLE, id);
+        String key = UUID.randomUUID().toString().replace("-", "") + ".jpg";
+        jdbc.update("INSERT INTO clothes(member_id,name,category,fit_status,image_key,created_at,updated_at) VALUES(?,'옷','TOP','LIKE',?,NOW(),NOW())", member, key);
+        var entered = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        doAnswer(call -> {
+            entered.countDown();
+            if (!resume.await(8, TimeUnit.SECONDS)) throw new IllegalStateException();
+            return call.callRealMethod();
+        }).when(files).quarantine(key);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var deletion = pool.submit(() -> withdraw(pc, token));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            var create = request("/api/v1/clothes", phone).header("X-CSRF-TOKEN", otherToken)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"옷\",\"category\":\"TOP\"}")).build();
+            var write = pool.submit(() -> client.send(create, HttpResponse.BodyHandlers.ofString()));
+            try {
+                assertThatThrownBy(() -> write.get(250, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+            } finally {
+                resume.countDown();
+            }
+            assertThat(deletion.get().statusCode()).isEqualTo(204);
+            assertThat(write.get().statusCode()).isEqualTo(401);
+        }
     }
 }

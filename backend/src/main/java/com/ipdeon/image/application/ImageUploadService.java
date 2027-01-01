@@ -14,9 +14,12 @@ public class ImageUploadService {
     private final ImageStorage storage;
     private final ImageDeletionService deletions;
 
-    public ImageUploadService(ImageStorage storage, ImageDeletionService deletions) {
+    private final ImageOperations operations;
+
+    public ImageUploadService(ImageStorage storage, ImageDeletionService deletions, ImageOperations operations) {
         this.storage = storage;
         this.deletions = deletions;
+        this.operations = operations;
     }
 
     public String save(long memberId, ImageValidator.Photo image) {
@@ -26,13 +29,20 @@ public class ImageUploadService {
 
             @Override
             public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK && !collision) deletions.cleanRollback(memberId, key);
-                if (status == STATUS_UNKNOWN) deletions.checkUncertainUpload(key);
+                boolean forget = collision;
+                try {
+                    if (status == STATUS_ROLLED_BACK && !collision) forget = deletions.cleanRollback(memberId, key);
+                } finally {
+                    operations.finishUpload(key, forget);
+                }
             }
         };
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Upload requires transaction");
+        operations.startUpload(memberId, key);
         TransactionSynchronizationManager.registerSynchronization(cleanup);
         try {
             storage.save(key, image.content());
+            operations.linked(key);
             return key;
         } catch (FileAlreadyExistsException ex) {
             cleanup.collision = true;

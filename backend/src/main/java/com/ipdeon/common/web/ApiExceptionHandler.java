@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import tools.jackson.core.JacksonException;
 
+import com.ipdeon.auth.SessionController;
 import com.ipdeon.comparison.presentation.ComparisonController;
 import com.ipdeon.savedproduct.application.ProductService;
 import com.ipdeon.savedproduct.domain.ProductSize;
@@ -24,7 +25,7 @@ import com.ipdeon.wardrobe.domain.ClothingNotFound;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
 import com.ipdeon.wardrobe.presentation.ClothingController;
 
-@RestControllerAdvice(assignableTypes = {ClothingController.class, ComparisonController.class, ProductController.class})
+@RestControllerAdvice(assignableTypes = {SessionController.class, ClothingController.class, ComparisonController.class, ProductController.class})
 class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 

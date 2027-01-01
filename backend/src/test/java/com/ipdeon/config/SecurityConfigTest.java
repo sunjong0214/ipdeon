@@ -16,6 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.ipdeon.comparison.application.ComparisonService;
+import com.ipdeon.member.application.MemberWithdrawalService;
 import com.ipdeon.savedproduct.application.ProductQueryService;
 import com.ipdeon.savedproduct.application.ProductService;
 import com.ipdeon.savedproduct.application.ProductDeleteService;
@@ -44,6 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityConfigTest {
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    MemberWithdrawalService withdrawal;
 
     @MockitoBean
     ComparisonService comparisons;
