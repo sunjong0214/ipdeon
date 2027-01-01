@@ -185,7 +185,7 @@ MVP에서는 휴지통과 사용자 복구 기능을 제공하지 않는다. 보
 
 ### 실측 저장 방식(확정)
 
-옷은 `clothing_measurements`, 상품 사이즈는 `product_size_measurements`에 실측을 저장한다. 부모 ID와 `part`, `method`, `measurement_condition` 조합에 유일 제약을 둔다. 미입력 부위는 행을 만들지 않는다. 옷장 API는 `DEFAULT` 조건의 단일값과 `WAIST`·`FLAT`·`ELASTIC` 조건의 밴딩 허리 범위를 다룬다. 일반 허리와 밴딩은 한 벌에 한 가지만 허용한다. 상품 사이즈는 스키마와 기존 데이터 이전만 적용했다.
+옷은 `clothing_measurements`, 상품 사이즈는 `product_size_measurements`에 실측을 저장한다. 부모 ID와 `part`, `method`, `measurement_condition` 조합에 유일 제약을 둔다. 미입력 부위는 행을 만들지 않는다. 내 옷과 저장 상품 사이즈는 `DEFAULT` 조건의 단일값과 `WAIST`·`FLAT`·`ELASTIC` 조건의 밴딩 허리 범위를 다룬다. 일반 허리와 밴딩은 옷 한 벌 또는 상품 사이즈 한 개에 한 가지만 허용한다.
 
 | 부위 코드 | 측정 방식 |
 | --- | --- |

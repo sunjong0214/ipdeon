@@ -11,7 +11,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 import com.ipdeon.wardrobe.domain.InvalidClothing;
 import com.ipdeon.wardrobe.presentation.ClothingJson.Centimeters;
 
-class MeasurementPatchRequest {
+public class MeasurementPatchRequest {
     @JsonDeserialize(contentUsing = Centimeters.class)
     public JsonNullable<BigDecimal> lengthCm = JsonNullable.undefined();
     @JsonDeserialize(contentUsing = Centimeters.class)
@@ -42,7 +42,7 @@ class MeasurementPatchRequest {
         throw new InvalidClothing("measurements." + field, "알 수 없는 실측 부위예요.");
     }
 
-    Map<String, BigDecimal> changes() {
+    public Map<String, BigDecimal> changes() {
         var changes = new LinkedHashMap<String, BigDecimal>();
         if (lengthCm.isPresent()) changes.put("lengthCm", lengthCm.get());
         if (hemWidthCm.isPresent()) changes.put("hemWidthCm", hemWidthCm.get());

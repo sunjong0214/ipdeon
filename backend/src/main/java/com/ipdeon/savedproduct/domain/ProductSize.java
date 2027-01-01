@@ -1,6 +1,6 @@
 package com.ipdeon.savedproduct.domain;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -16,19 +16,30 @@ public record ProductSize(String label, Measurement measurements) {
     }
 
     public static void requireUniqueLabels(List<ProductSize> sizes) {
-        var seen = new HashSet<String>();
+        var seen = new HashMap<String, Integer>();
         for (int i = 0; i < sizes.size(); i++) {
             String label = sizes.get(i).label();
-            if (label != null && !seen.add(label.toUpperCase(Locale.ROOT))) throw new Conflict(i);
+            if (label == null) continue;
+            var first = seen.putIfAbsent(label.toUpperCase(Locale.ROOT), i);
+            if (first != null) throw new Conflict(first, i);
         }
     }
 
     public static class Conflict extends RuntimeException {
+        private final int first;
         private final int index;
 
         public Conflict(int index) {
+            this(index, index);
+        }
+
+        private Conflict(int first, int index) {
+            this.first = first;
             this.index = index;
         }
+
+        public int first() { return first; }
+        public int index() { return index; }
 
         public String field() {
             return "sizes[" + index + "].sizeLabel";
