@@ -1,9 +1,12 @@
 package com.ipdeon;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -21,7 +24,7 @@ class MeasurementMigrationTest {
 
     @Test
     @EnabledIf("available")
-    void migratesLegacyRowsAndRetiresColumnsOnlyAfterVerification() throws Exception {
+    void migratesLegacyRowsAndRetiresColumnsOnlyAfterVerification(@TempDir Path legacy) throws Exception {
         // A dedicated empty database keeps the V2 fixtures isolated from application tests.
         var source = URL == null
                 ? new DriverManagerDataSource("jdbc:tc:mysql:8.4:///ipdeon_migration", "test", "test")
@@ -37,7 +40,18 @@ class MeasurementMigrationTest {
             verifyRows(jdbc);
             verifyConstraints(jdbc, "clothing_measurements", "clothing_id");
             verifyConstraints(jdbc, "product_size_measurements", "product_size_id");
-            Flyway.configure().dataSource(source).target("4").load().migrate();
+            // V3.1 배포 전에 V4까지 적용한 환경을 재현한다.
+            for (String name : List.of("V1__create_ipdeon_tables.sql", "V2__create_pending_image_deletions.sql",
+                    "V3__normalize_measurements.sql", "V4__drop_legacy_measurement_columns.sql")) {
+                try (var sql = getClass().getResourceAsStream("/db/migration/" + name)) {
+                    Files.copy(sql, legacy.resolve(name));
+                }
+            }
+            Flyway.configure().locations("filesystem:" + legacy).dataSource(source).target("4").load().migrate();
+            assertThat(jdbc.queryForList("SHOW TABLES LIKE 'image_operations'")).isEmpty();
+            Flyway.configure().dataSource(source).target("4").outOfOrder(true).load().migrate();
+            assertThat(jdbc.queryForList("SHOW TABLES LIKE 'image_operations'")).hasSize(1);
+            Flyway.configure().dataSource(source).target("4").load().validate();
             assertThat(legacyColumns(jdbc)).isZero();
             verifyRows(jdbc);
         }

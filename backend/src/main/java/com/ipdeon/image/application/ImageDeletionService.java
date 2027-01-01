@@ -68,16 +68,7 @@ public class ImageDeletionService {
         }
     }
 
-    void checkUncertainUpload(String key) {
-        try {
-            var linked = separate.execute(tx -> pending.referenceExists(key));
-            if (Integer.valueOf(0).equals(linked)) log.error("사진 커밋 결과 불명확. 미연결 파일 점검 필요");
-        } catch (RuntimeException ex) {
-            log.error("사진 연결 확인 실패. 수동 점검 필요 cause={}", ex.getClass().getSimpleName());
-        }
-    }
-
-    void cleanRollback(long memberId, String key) {
+    boolean cleanRollback(long memberId, String key) {
         try {
             storage.delete(key);
         } catch (IOException | RuntimeException ex) {
@@ -89,8 +80,10 @@ public class ImageDeletionService {
                     log.warn("롤백 사진 삭제 재시도 task={} cause={}", task.id(), ex.getClass().getSimpleName());
                 });
             } catch (RuntimeException failed) {
-                log.error("롤백 사진 수동 점검 필요 cause={}", failed.getClass().getSimpleName());
+                log.error("롤백 사진 추적 기록으로 재시도 필요 cause={}", failed.getClass().getSimpleName());
+                return false;
             }
         }
+        return true;
     }
 }

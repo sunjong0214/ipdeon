@@ -24,13 +24,13 @@
 
 `POST /api/v1/clothes`로 직접 등록할 때 옷 이름과 대분류만 필수다. 등록 직후의 상세 화면은 등록 응답을 사용한다. 사진을 첨부할 때는 multipart로, 그 외에는 JSON으로 보낸다.
 
-내 옷장의 카드를 선택하면 [상세 조회·수정·삭제](docs/wardrobe-mvp.md#내-옷-상세-조회수정삭제-검증)를 할 수 있다. `/api/v1/clothes/{clothingId}`에서 GET으로 상세를 읽고 PATCH로 변경한 항목만 저장한다. 대분류를 바꾸면 총장과 밑단을 포함한 기존 실측을 모두 지운다. DELETE는 옷을 논리 삭제하며 사용자 복구 기능은 제공하지 않는다. [범위 입력과 사이즈 비교](docs/size-comparison.md)는 새 상품의 [사이즈표를 인식](docs/size-chart-recognition.md)하거나 직접 입력해 사용한다. `POST /api/v1/comparisons`로 각 사이즈와 가장 비슷한 옷을 찾거나 기준 옷에 맞는 사이즈를 추천받는다. 결과에서 [상품 저장](docs/save-compared-product.md)을 선택하면 상품명과 비교한 모든 사이즈를 저장한다. 브랜드·가격·URL·상품 사진 한 장은 선택 사항이다. 저장 후에는 기준 옷과 비교 결과를 유지한다. 사이즈 비교 탭에서 [저장한 상품 목록과 상세](docs/saved-product-query.md)를 열거나 저장 직후 해당 상품을 바로 볼 수 있다. 상세에서 [상품과 사이즈를 수정하거나 삭제](docs/saved-product-edit.md)할 수 있다. 기존 비교 결과와 기준 옷은 유지한다. [다시 비교하기](docs/saved-product-recompare.md)로 저장한 실측과 현재 옷장을 비교할 수 있다. [내 옷장에 등록하기](docs/purchase-to-wardrobe.md)에서 구매한 사이즈를 선택하고 실측을 확인해 옷 한 벌을 추가한다. 회원 탈퇴는 후속 작업이다.
+내 옷장의 카드를 선택하면 [상세 조회·수정·삭제](docs/wardrobe-mvp.md#내-옷-상세-조회수정삭제-검증)를 할 수 있다. `/api/v1/clothes/{clothingId}`에서 GET으로 상세를 읽고 PATCH로 변경한 항목만 저장한다. 대분류를 바꾸면 총장과 밑단을 포함한 기존 실측을 모두 지운다. DELETE는 옷을 논리 삭제하며 사용자 복구 기능은 제공하지 않는다. [범위 입력과 사이즈 비교](docs/size-comparison.md)는 새 상품의 [사이즈표를 인식](docs/size-chart-recognition.md)하거나 직접 입력해 사용한다. `POST /api/v1/comparisons`로 각 사이즈와 가장 비슷한 옷을 찾거나 기준 옷에 맞는 사이즈를 추천받는다. 결과에서 [상품 저장](docs/save-compared-product.md)을 선택하면 상품명과 비교한 모든 사이즈를 저장한다. 브랜드·가격·URL·상품 사진 한 장은 선택 사항이다. 저장 후에는 기준 옷과 비교 결과를 유지한다. 사이즈 비교 탭에서 [저장한 상품 목록과 상세](docs/saved-product-query.md)를 열거나 저장 직후 해당 상품을 바로 볼 수 있다. 상세에서 [상품과 사이즈를 수정하거나 삭제](docs/saved-product-edit.md)할 수 있다. 기존 비교 결과와 기준 옷은 유지한다. [다시 비교하기](docs/saved-product-recompare.md)로 저장한 실측과 현재 옷장을 비교할 수 있다. [내 옷장에 등록하기](docs/purchase-to-wardrobe.md)에서 구매한 사이즈를 선택하고 실측을 확인해 옷 한 벌을 추가한다. 상단 계정 메뉴에서 [회원 탈퇴](docs/member-withdrawal.md)를 확인하면 해당 입던 계정과 데이터를 영구 삭제하고 모든 기기의 세션을 종료한다.
 
 사이즈표 인식을 사용하려면 백엔드 환경변수 `GEMINI_API_KEY`를 설정한다. 키가 없어도 직접 입력과 비교는 가능하다. 인식 버튼을 누르면 선택한 이미지가 Google Gemini 3.1 Flash-Lite로 전송되고 API 비용이 발생할 수 있다. 한국 시간 기준 회원별 하루 20장으로 제한하며 단일 서버 재시작 시 초기화된다.
 
 옷마다 [사진 한 장](docs/wardrobe-mvp.md#내-옷-사진-기능-검증)을 등록·교체·제거할 수 있다. JPEG·PNG·WebP 원본을 최대 5MB(5,242,880바이트)까지 저장한다. 백엔드의 `IPDEON_IMAGE_DIR`은 DB별로 분리한 비공개 영구 폴더로 지정한다. 기본값은 `~/.ipdeon/images`다.
 
-사진 교체·제거 또는 옷 삭제가 커밋되면 이전 파일을 삭제하고 실패 시 재시도한다. 커밋 전에 서버가 강제 종료되면 쓰기를 중단하고 [수동 점검 절차](docs/architecture.md#내-옷-사진-구현-설계)에 따라 미연결 파일을 확인한다.
+사진 교체·제거 또는 옷 삭제가 커밋되면 이전 파일을 삭제하고 실패 시 재시도한다. 새 업로드는 쓰기 전부터 추적한다. 강제 종료 시 재시작 후 [중단된 작업을 복구](docs/member-withdrawal.md)한다. 추적 도입 전 미연결 파일은 소유권 확인이 필요하다.
 
 ## 로컬 실행
 
@@ -103,7 +103,9 @@ DB 테스트는 기본적으로 Docker와 Testcontainers를 사용한다. 별도
 
 [전체 ERD](docs/erd.svg) · [Flyway V1 업무 테이블](backend/src/main/resources/db/migration/V1__create_ipdeon_tables.sql) · [V2 이미지 삭제 대기](backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql) · [검증 결과](docs/domain-model.md#7-최종-erd-검토와-ddl-검증)
 
-V1은 회원, 옷, 저장 상품, 상품 사이즈를 위한 MySQL 업무 테이블을 생성한다. V2는 [이전 사진 삭제 재시도](docs/architecture.md#이미지-삭제-재시도)에 필요한 파일 키를 보관한다. [실측 이전](docs/measurement-migration.md)은 기본 V3에서 두 실측 테이블을 생성하고 데이터를 대조한다. V4의 기존 컬럼 제거는 전환 검증 후 별도로 적용한다. Spring Session JDBC가 제공하는 MySQL 스크립트로 세션 테이블 두 개를 별도로 초기화한다. Hibernate는 매핑만 검증한다. 조회용 인덱스는 기능 구현 후 실제 SQL과 실행 계획을 확인해 결정한다.
+V1은 회원, 옷, 저장 상품, 상품 사이즈를 위한 MySQL 업무 테이블을 생성한다. V2는 [이전 사진 삭제 재시도](docs/architecture.md#이미지-삭제-재시도)에 필요한 파일 키를 보관한다. [실측 이전](docs/measurement-migration.md)은 V3에서 두 실측 테이블을 생성하고 데이터를 대조한다. V4의 기존 컬럼 제거는 전환 검증 후 별도로 적용한다. Spring Session JDBC가 제공하는 MySQL 스크립트로 세션 테이블 두 개를 별도로 초기화한다. Hibernate는 매핑만 검증한다. 조회용 인덱스는 기능 구현 후 실제 SQL과 실행 계획을 확인해 결정한다.
+
+기본 Flyway 대상은 `3.1`이다. [V3.1](backend/src/main/resources/db/migration/V3_1__track_image_operations.sql)은 업로드와 탈퇴 사진 처리를 추적한다. **이미 V4를 적용했다면** [기존 DB 이전 절차](docs/measurement-migration.md#적용-순서)에 따라 V3.1을 한 번만 추가 적용한다.
 
 ## 작업과 병합
 

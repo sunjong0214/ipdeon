@@ -40,13 +40,18 @@
 
 [![입던 업무 테이블 6개와 이미지 삭제 대기 테이블의 컬럼과 키, 관계](erd.svg)](erd.svg)
 
-그림은 V4 적용 후 기준이다. V3에서는 기존 실측 컬럼 20개도 남아 있다. `GEN`은 MySQL이 계산하는 컬럼이다. [물리 ERD 설계](#6-물리-erd-설계)에 제약과 저장 규칙을 정리했다.
+그림은 V4 적용 후 업무 테이블과 삭제 대기 테이블 기준이다. 별도 작업 테이블은 아래 Mermaid에 포함했다. V3에서는 기존 실측 컬럼 20개도 남아 있다. `GEN`은 MySQL이 계산하는 컬럼이다. [물리 ERD 설계](#6-물리-erd-설계)에 제약과 저장 규칙을 정리했다.
 
 <details>
 <summary>Mermaid로 보는 테이블 관계와 컬럼</summary>
 
 ```mermaid
 erDiagram
+    image_operations {
+        VARCHAR image_key PK
+        BIGINT member_id "nullable"
+        VARCHAR action
+    }
     members ||--o{ clothes : "보유"
     members ||--o{ saved_products : "저장"
     members ||--o{ pending_image_deletions : "삭제 대기"
@@ -240,6 +245,10 @@ cm 단위로 MySQL `DECIMAL(4,1)`과 Java `BigDecimal`을 사용한다. 단일�
 
 테이블은 InnoDB와 `utf8mb4_0900_ai_ci`를 사용한다. 소셜 제공자가 발급한 `provider_user_id`와 정규화가 끝난 `normalized_size_label`은 `utf8mb4_0900_bin`으로 비교한다. 제공자 ID의 대소문자를 보존하고, 사이즈는 아래 정규화 규칙을 적용한 결과로 중복을 판단한다.
 
+### V3.1 사진 작업 추적
+
+`image_operations`는 파일 키별로 진행 중인 [업로드·복원·영구 삭제](member-withdrawal.md)를 기록한다. 업로드와 복원은 소유 회원 ID를 저장한다. 탈퇴 커밋과 함께 영구 삭제 상태로 바뀔 때는 회원 ID를 비운다. 회원 행 삭제 후에도 파일 정리가 가능하도록 회원 외래 키를 두지 않는다.
+
 ### V2 이미지 삭제 대기
 
 [두 번째 마이그레이션](../backend/src/main/resources/db/migration/V2__create_pending_image_deletions.sql)은 `pending_image_deletions`를 추가한다. 한 행은 원본에서 분리된 파일 하나를 뜻한다. 삭제가 확인되면 행을 지우므로 별도 완료 상태를 두지 않는다.
@@ -312,10 +321,10 @@ MySQL에서 V1의 세 관계, V2의 삭제 대기 관계와 V3의 두 실측 관
 
 회원 탈퇴 시 애플리케이션은 하나의 DB 트랜잭션에서 해당 회원의 데이터를 다음 순서로 물리 삭제한다. 모든 단계에서 논리 삭제된 옷과 상품도 포함한다.
 
-1. `product_sizes`에서 해당 회원의 저장 상품에 속한 사이즈를 삭제한다.
+1. 상품 사이즈 실측을 삭제하고 `product_sizes`에서 해당 회원의 저장 상품에 속한 사이즈를 삭제한다.
 2. `saved_products`에서 해당 회원의 상품을 삭제한다.
-3. `clothes`에서 해당 회원의 옷을 삭제한다.
-4. 해당 회원의 `pending_image_deletions`에서 파일 삭제를 확인한 행만 제거한다. 미처리 행이 남으면 회원을 삭제할 수 없다.
+3. 옷 실측을 삭제하고 `clothes`에서 해당 회원의 옷을 삭제한다.
+4. 격리한 사진의 영구 삭제 책임을 `image_operations`로 이전하고 해당 회원의 `pending_image_deletions`와 모든 세션을 삭제한다.
 5. `members`에서 회원을 삭제한다.
 
 한 단계라도 실패하면 트랜잭션 전체를 롤백한다. 이미지 파일 삭제와 모든 기기의 세션 무효화는 [회원 탈퇴 검증](wardrobe-mvp.md#회원-탈퇴-검증)에서 별도로 확인한다.

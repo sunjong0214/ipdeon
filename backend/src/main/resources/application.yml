@@ -4,8 +4,8 @@ ipdeon:
 
 spring:
   flyway:
-    # Verify the V3 cutover before opting in to V4 with SPRING_FLYWAY_TARGET=latest.
-    target: "3"
+    # Verify the V3 cutover before opting in to V4 with SPRING_FLYWAY_TARGET=4.
+    target: "3.1"
   servlet:
     multipart:
       max-file-size: 5242880B

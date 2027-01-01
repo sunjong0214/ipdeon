@@ -28,3 +28,15 @@ export async function logout(csrfToken: string) {
   if (response.status === 403) return 'refresh'
   throw new Error('로그아웃 실패')
 }
+
+export async function withdrawAccount(csrfToken: string) {
+  const response = await fetch('/api/v1/me', {
+    method: 'DELETE',
+    headers: { 'X-CSRF-TOKEN': csrfToken },
+    signal: AbortSignal.timeout(30000),
+  })
+  if (response.status === 204) return 'completed'
+  if (response.status === 401) return 'expired'
+  if (response.status === 403) return 'refresh'
+  throw new Error('회원 탈퇴 결과 확인 실패')
+}

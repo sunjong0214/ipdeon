@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
@@ -37,12 +39,33 @@ import com.ipdeon.member.domain.SocialIdentity;
 public class SocialLogin {
     private static final Logger log = LoggerFactory.getLogger(SocialLogin.class);
     private final MemberLoginService members;
+    private final MemberAccess access;
 
-    public SocialLogin(MemberLoginService members) {
+    public SocialLogin(MemberLoginService members, MemberAccess access) {
+        this.access = access;
         this.members = members;
     }
 
     public void configure(HttpSecurity http) {
+        http.addFilterBefore((req, res, chain) -> {
+            var request = (HttpServletRequest) req;
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (!(auth instanceof OAuth2AuthenticationToken user) || !request.getServletPath().startsWith("/api/v1/")) {
+                chain.doFilter(req, res);
+                return;
+            }
+            long id = user.getPrincipal().getAttribute("memberId");
+            boolean withdrawing = "DELETE".equals(request.getMethod()) && "/api/v1/me".equals(request.getServletPath());
+            var lock = access.gate(id, withdrawing);
+            lock.lock();
+            try {
+                // 대기하는 동안 다른 기기에서 탈퇴가 완료됐을 수 있다.
+                if (!access.exists(id)) SessionController.clearSession(request);
+                chain.doFilter(req, res);
+            } finally {
+                lock.unlock();
+            }
+        }, AuthorizationFilter.class);
         var kakao = new DefaultOAuth2UserService();
         var google = new OidcUserService();
         google.setRetrieveUserInfo(request -> false); // 검증된 ID 토큰의 sub만 사용한다.
@@ -100,9 +123,21 @@ public class SocialLogin {
     private void success(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         // 첫 /me 요청들이 같은 세션에 CSRF 토큰을 동시에 삽입하지 않도록 리다이렉트 전에 생성한다.
-        var csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
-        csrf.getToken();
-        response.sendRedirect("/");
+        long id = ((OAuth2AuthenticationToken) authentication).getPrincipal().getAttribute("memberId");
+        var lock = access.gate(id, false);
+        lock.lock();
+        try {
+            if (!access.exists(id)) {
+                SessionController.clearSession(request);
+                response.sendRedirect("/?login=failed");
+                return;
+            }
+            var csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
+            csrf.getToken();
+            response.sendRedirect("/");
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void failure(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
