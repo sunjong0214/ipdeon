@@ -147,11 +147,14 @@ class SocialLoginIntegrationTest extends MySqlTest {
         assertThat(json.readTree(me.body()).get("provider").asString()).isEqualTo("KAKAO");
         assertThat(csrf(me)).isNotBlank();
         long kakaoId = memberId(Provider.KAKAO, id);
+        var returning = finish(start("kakao"), false);
+        assertThat(memberId(Provider.KAKAO, id)).isEqualTo(kakaoId);
+        assertThat(json.readTree(get("/api/v1/clothes", returning).body()).get("items").size()).isZero();
         var google = google(id, "same@example.org");
         assertThat(json.readTree(get("/api/v1/me", google).body()).get("provider").asString()).isEqualTo("GOOGLE");
         long googleId = memberId(Provider.GOOGLE, id);
         assertThat(googleId).isNotEqualTo(kakaoId);
-        google(id, "changed@example.org");
+        returningGoogle(id, "changed@example.org");
         assertThat(memberId(Provider.GOOGLE, id)).isEqualTo(googleId);
         google("Ab" + id, "same@example.org");
         google("ab" + id, "same@example.org");
@@ -189,6 +192,20 @@ class SocialLoginIntegrationTest extends MySqlTest {
     }
 
     @Test
+    void returningMemberKeepsClothesWithoutSignupNotice() throws Exception {
+        String id = UUID.randomUUID().toString();
+        var first = google(id, "existing@example.org");
+        var token = csrf(get("/api/v1/me", first));
+        var create = request("/api/v1/clothes", first).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"가을 니트\",\"category\":\"TOP\"}")).build();
+        assertThat(client.send(create, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(201);
+        assertThat(logout(first, token).statusCode()).isEqualTo(204);
+        var next = returningGoogle(id, "existing@example.org");
+        assertThat(get("/api/v1/clothes", next).body()).contains("가을 니트");
+    }
+
+    @Test
     void clothingStaysDeletedAfterSigningInAgain() throws Exception {
         String id = UUID.randomUUID().toString();
         String cookie = google(id, "wardrobe@example.org");
@@ -205,7 +222,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
         var delete = request(path, cookie).header("X-CSRF-TOKEN", token).DELETE().build();
         assertThat(client.send(delete, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(204);
         assertThat(logout(cookie, token).statusCode()).isEqualTo(204);
-        String next = google(id, "wardrobe@example.org");
+        String next = returningGoogle(id, "wardrobe@example.org");
         assertThat(get(path, next).statusCode()).isEqualTo(404);
         assertThat(json.readTree(get("/api/v1/clothes", next).body()).get("items").size()).isZero();
         String nextToken = csrf(get("/api/v1/me", next));
@@ -329,7 +346,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
     void csrfFailurePreservesSessionAndLogoutOnlyInvalidatesCurrentDevice() throws Exception {
         String id = Long.toString(System.currentTimeMillis());
         String pc = google(id, "test@example.org");
-        String phone = google(id, "test@example.org");
+        String phone = returningGoogle(id, "test@example.org");
         assertThat(logout(null, null).statusCode()).isEqualTo(401);
         var forbidden = logout(pc, null);
         assertThat(forbidden.statusCode()).isEqualTo(403);
@@ -407,7 +424,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
         String oldToken = csrf(get("/api/v1/me", previous));
         var flow = start("google", previous);
         sign(flow, id, "test@example.org");
-        String current = finish(flow);
+        String current = finish(flow, false);
 
         var forbidden = logout(current, oldToken);
         assertThat(forbidden.statusCode()).isEqualTo(403);
@@ -441,8 +458,11 @@ class SocialLoginIntegrationTest extends MySqlTest {
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = pool.submit(() -> service.login(identity));
             var second = pool.submit(() -> service.login(identity));
-            assertThat(first.get()).isEqualTo(second.get());
-            assertThat(memberId(Provider.GOOGLE, identity.userId())).isEqualTo(first.get().id());
+            var a = first.get();
+            var b = second.get();
+            assertThat(a.member()).isEqualTo(b.member());
+            assertThat(a.created()).isNotEqualTo(b.created());
+            assertThat(memberId(Provider.GOOGLE, identity.userId())).isEqualTo(a.member().id());
         }
     }
 
@@ -486,6 +506,12 @@ class SocialLoginIntegrationTest extends MySqlTest {
         return finish(flow);
     }
 
+    private String returningGoogle(String id, String email) throws Exception {
+        var flow = start("google");
+        sign(flow, id, email);
+        return finish(flow, false);
+    }
+
     private void sign(Login flow, String id, String email) throws Exception {
         var claims = new JWTClaimsSet.Builder().issuer("https://accounts.google.com")
                 .audience("google-test").subject(id).claim("email", email).claim("nonce", flow.nonce())
@@ -496,10 +522,14 @@ class SocialLoginIntegrationTest extends MySqlTest {
     }
 
     private String finish(Login flow) throws Exception {
+        return finish(flow, true);
+    }
+
+    private String finish(Login flow, boolean created) throws Exception {
         var result = callback(flow, "code=example");
         URI redirect = location(result);
         assertThat(redirect.getPath()).isEqualTo("/");
-        assertThat(redirect.getQuery()).isNull();
+        assertThat(redirect.getQuery()).isEqualTo(created ? "login=created" : null);
         assertThat(cookie(result)).isNotEqualTo(flow.cookie());
         return cookie(result);
     }
@@ -562,7 +592,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
     @Test void S02() throws Exception {
         String id = UUID.randomUUID().toString();
         var pc = google(id, "pc@example.org");
-        var phone = google(id, "pc@example.org");
+        var phone = returningGoogle(id, "pc@example.org");
         assertThat(withdraw(pc, csrf(get("/api/v1/me", pc))).statusCode()).isEqualTo(204);
         for (var cookie : List.of(pc, phone)) {
             assertThat(get("/api/v1/me", cookie).statusCode()).isEqualTo(401);
@@ -646,7 +676,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
     @Test void C03() throws Exception {
         String id = UUID.randomUUID().toString();
         var pc = google(id, "upload@example.org");
-        var phone = google(id, "upload@example.org");
+        var phone = returningGoogle(id, "upload@example.org");
         var token = csrf(get("/api/v1/me", pc));
         var otherToken = csrf(get("/api/v1/me", phone));
         var entered = new CountDownLatch(1);
@@ -680,7 +710,7 @@ class SocialLoginIntegrationTest extends MySqlTest {
     @Test void C04() throws Exception {
         String id = UUID.randomUUID().toString();
         var pc = google(id, "race@example.org");
-        var phone = google(id, "race@example.org");
+        var phone = returningGoogle(id, "race@example.org");
         var token = csrf(get("/api/v1/me", pc));
         var otherToken = csrf(get("/api/v1/me", phone));
         long member = memberId(Provider.GOOGLE, id);

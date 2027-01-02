@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { Account, LoginButtons } from '@/Account'
+import { Account, LoginButtons, WelcomeBanner } from '@/Account'
 import { useSession } from '@/useSession'
 import { useClothes, useClothing, useDiscardClothing, useWriteClothing } from '@/wardrobe/useClothes'
 import type { ClothingDetails } from '@/wardrobe/clothes'
@@ -64,9 +64,10 @@ function Brand() {
   )
 }
 
-type SignedIn = Pick<ReturnType<typeof useSession>, 'endSession' | 'signOut' | 'loggingOut' | 'withdraw' | 'withdrawing' | 'notice' | 'refreshSession'> & Session
+type SignedIn = Pick<ReturnType<typeof useSession>,
+  'endSession' | 'signOut' | 'loggingOut' | 'withdraw' | 'withdrawing' | 'notice' | 'refreshSession' | 'welcome' | 'dismissWelcome'> & Session
 
-function Home({ provider, csrfToken, endSession, signOut, loggingOut, withdraw, withdrawing, notice, refreshSession }: SignedIn) {
+function Home({ provider, csrfToken, endSession, signOut, loggingOut, withdraw, withdrawing, notice, refreshSession, welcome, dismissWelcome }: SignedIn) {
   const [managingProduct, setManagingProduct] = useState(false)
   const [wardrobe, setWardrobe] = useState(false)
   const [draft, setDraft] = useState<Draft>({ category: 'TOP', rows: [{ sizeLabel: '', values: {} }] })
@@ -80,13 +81,14 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, withdraw, 
   const discard = useDiscardClothing()
 
   const openTab = useCallback((showWardrobe: boolean, missing = false) => {
+    dismissWelcome()
     if (selectedId !== undefined) discard(selectedId, missing)
     setForm(undefined)
     setSelectedId(undefined)
     setMessage(missing ? '옷을 찾을 수 없어요. 옷장을 다시 확인해 주세요.' : '')
     setWardrobe(showWardrobe)
     window.scrollTo(0, 0)
-  }, [discard, selectedId])
+  }, [discard, selectedId, dismissWelcome])
 
   useEffect(() => {
     if (detail.data?.status === 'expired') endSession()
@@ -95,6 +97,7 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, withdraw, 
 
   function startForm(mode: 'create' | 'edit') {
     if (loggingOut) return
+    dismissWelcome()
     setForm(mode)
     setMessage('')
     window.scrollTo(0, 0)
@@ -137,6 +140,7 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, withdraw, 
       </header>
       {notice && <p role="alert" className="mt-4 text-red-800">{notice}</p>}
       <main className="py-8 md:py-12">
+        {welcome && <WelcomeBanner onDismiss={dismissWelcome} />}
         {message && !selectedId && <p role="status" className="mb-4 font-semibold text-primary">{message}</p>}
         {form === 'create' || (form === 'edit' && item) ? (
           <ClothingForm {...actions} original={form === 'edit' ? item : undefined}
@@ -164,7 +168,8 @@ function Home({ provider, csrfToken, endSession, signOut, loggingOut, withdraw, 
           <WardrobePage items={clothes.data} onCreate={() => startForm('create')}
             onSelect={id => { setMessage(''); setSelectedId(id); window.scrollTo(0, 0) }} />
         ) : (
-          <ComparisonHome onManagingProduct={setManagingProduct} items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')}
+          <ComparisonHome onManagingProduct={setManagingProduct} onOpenProducts={dismissWelcome}
+            items={clothes.data} openWardrobe={() => openTab(true)} onCreate={() => startForm('create')}
             onPurchased={id => {
               setWardrobe(true)
               setSelectedId(id)
@@ -200,7 +205,7 @@ export function App() {
           </p>
           <div className="mx-auto mt-7 max-w-92 md:mx-0">
             {!session.checking && session.withdrawalMessage && (
-              <p role="status" className="mb-4 rounded-xl bg-muted p-4 text-sm font-medium">{session.withdrawalMessage}</p>
+              <p role="status" className="mb-4 rounded-xl bg-muted p-4 text-sm leading-6 font-medium break-keep">{session.withdrawalMessage}</p>
             )}
             {session.checking
               ? <p role="status" className="text-muted-foreground">로그인 상태를 확인하고 있어요.</p>

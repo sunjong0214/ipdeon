@@ -64,6 +64,10 @@ OpenAPI에서는 `servers[0].url`에 `/api/v1`을 두고 `paths`에는 `/clothes
 2. [Spring Security OAuth2 Login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/advanced.html)이 `/login/oauth2/code/{registrationId}` 콜백을 처리한다. 서버는 제공자와 제공자 사용자 ID로 회원을 식별하고 로그인 세션을 설정한 뒤 같은 탭을 **02 사이즈 비교**로 리다이렉트한다. 이동 주소에 세션 ID나 CSRF 토큰을 넣지 않는다.
 3. 02로 돌아온 프론트가 `SESSION` 쿠키와 함께 `GET /api/v1/me`를 호출한다. 200 응답의 `provider`와 `csrfToken`을 확인한 뒤 `GET /api/v1/clothes`로 옷장을 조회한다.
 
+회원 생성에 성공한 요청은 `/?login=created`로, 기존 회원은 `/`로 돌아간다. 동시 첫 로그인 중 중복 키가 발생해 기존 회원을 다시 조회한 요청은 기존 회원과 같다. 재가입도 새 회원을 생성하므로 첫 가입과 같은 안내를 사용한다.
+
+`login=created`는 화면 안내용이며 회원 식별과 권한 판정에는 사용하지 않는다. 프론트는 표시값을 읽고 브라우저 방문 기록에서 제거한다. 세션 확인에 성공한 경우에만 환영 배너를 보여준다. `GET /api/v1/me` 응답 형식은 유지한다.
+
 앱을 처음 열거나 새로고침할 때도 3단계의 세션 확인을 사용한다. 유효한 세션이 있으면 소셜 인증을 반복하지 않는다. [첫 방문과 재방문 흐름](screen-flow.md#3-첫-방문과-재방문)을 참고한다.
 
 회원 조회 키는 `(provider, provider_user_id)`다. [카카오 사용자 정보](https://developers.kakao.com/docs/ko/kakaologin/rest-api)의 회원번호 `id`는 문자열로 변환하고, [구글 OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)의 `sub`는 원문을 보존한다. 이메일이 없거나 바뀌어도 이 키만으로 회원을 찾는다. 식별자가 누락되면 이메일로 대체하지 않는다.

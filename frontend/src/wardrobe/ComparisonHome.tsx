@@ -16,6 +16,7 @@ export type ComparisonProps = {
   onRefresh: () => Promise<void>
   onPurchased: (id: number) => void
   onManagingProduct: (active: boolean) => void
+  onOpenProducts: () => void
   openWardrobe: () => void
   onCreate: () => void
 }
@@ -23,6 +24,7 @@ export type ComparisonProps = {
 export function ComparisonHome(props: ComparisonProps) {
   const [products, setProducts] = useState<'list' | number>()
   function navigate(next?: 'list' | number) {
+    if (next !== undefined) props.onOpenProducts()
     setProducts(next)
     window.scrollTo(0, 0)
   }
