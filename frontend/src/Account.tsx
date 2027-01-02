@@ -17,9 +17,27 @@ export function LoginButtons({ message }: { message?: string }) {
         </span>
         Google로 로그인
       </a>
-      <p className="mt-1 text-center text-sm leading-5 text-muted-foreground">
-        이메일이 같아도 카카오와 구글의 옷장은 따로 관리돼요.
-      </p>
+      <div className="mt-1 space-y-1 text-center text-sm leading-5 break-keep text-muted-foreground">
+        <p>처음 로그인하면 입던 계정이 자동으로 생성돼요.</p>
+        <p>이메일이 같아도 카카오와 구글의 옷장은 따로 관리돼요.</p>
+      </div>
+    </div>
+  )
+}
+
+export function WelcomeBanner({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="mx-auto mb-6 flex max-w-3xl items-center gap-3 rounded-2xl bg-muted py-4 pr-2 pl-4 sm:pl-5">
+      <div role="status" className="flex-1 break-keep">
+        <p className="font-bold text-primary">입던에 오신 걸 환영해요!</p>
+        <p className="mt-1 text-sm leading-5">가입이 완료됐어요. 첫 번째 옷을 등록해 보세요.</p>
+      </div>
+      <button type="button" aria-label="환영 안내 닫기" onClick={onDismiss}
+        className="grid size-11 cursor-pointer place-items-center rounded-full text-primary hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-ring">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </button>
     </div>
   )
 }
@@ -72,9 +90,12 @@ export function Account({ provider, loggingOut, signOut, disabled, withdraw, wit
             <p className="mt-4 text-base leading-7">
               <strong>{name}로 가입한 입던 계정</strong>과 모든 옷, 저장한 상품, 실측, 사진이 즉시 삭제돼요.
             </p>
-            <p className="mt-3 font-semibold text-red-800">다시 가입해도 삭제한 데이터는 복구할 수 없어요.</p>
+            <p className="mt-3 font-semibold text-red-800">삭제한 데이터는 복구할 수 없어요.</p>
             <p className="mt-3 leading-6 text-muted-foreground">
-              모든 기기에서 로그아웃돼요. {name} 계정 자체와 다른 계정으로 가입한 입던 데이터는 유지돼요.
+              모든 기기에서 입던 로그인이 해제돼요. {name} 계정 자체와 다른 입던 계정의 데이터는 유지돼요.
+            </p>
+            <p className="mt-3 leading-6">
+              같은 {name} 계정으로 다시 로그인하면 새 입던 계정이 생성돼요.
             </p>
           </>
         ) : (

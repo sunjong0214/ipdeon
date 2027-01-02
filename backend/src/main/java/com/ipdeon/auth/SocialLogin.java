@@ -109,9 +109,10 @@ public class SocialLogin {
                 case "google" -> new SocialIdentity(Provider.GOOGLE, ((OidcUser) principal).getIdToken().getSubject());
                 default -> throw new IllegalArgumentException("지원하지 않는 제공자입니다.");
             };
-            var member = members.login(identity);
+            var result = members.login(identity);
             var roles = List.of(new SimpleGrantedAuthority("ROLE_USER"));
-            var user = new DefaultOAuth2User(roles, Map.of("memberId", member.id()), "memberId");
+            var user = new DefaultOAuth2User(roles,
+                    Map.of("memberId", result.member().id(), "created", result.created()), "memberId");
             return new OAuth2AuthenticationToken(user, roles, registration);
         } catch (IllegalArgumentException ex) {
             throw new OAuth2AuthenticationException(new OAuth2Error("invalid_identity"), ex);
@@ -123,7 +124,8 @@ public class SocialLogin {
     private void success(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         // 첫 /me 요청들이 같은 세션에 CSRF 토큰을 동시에 삽입하지 않도록 리다이렉트 전에 생성한다.
-        long id = ((OAuth2AuthenticationToken) authentication).getPrincipal().getAttribute("memberId");
+        var user = ((OAuth2AuthenticationToken) authentication).getPrincipal();
+        long id = user.getAttribute("memberId");
         var lock = access.gate(id, false);
         lock.lock();
         try {
@@ -134,7 +136,7 @@ public class SocialLogin {
             }
             var csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
             csrf.getToken();
-            response.sendRedirect("/");
+            response.sendRedirect(Boolean.TRUE.equals(user.getAttribute("created")) ? "/?login=created" : "/");
         } finally {
             lock.unlock();
         }
