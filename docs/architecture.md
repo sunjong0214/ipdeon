@@ -47,6 +47,21 @@ JPA 엔티티는 테이블과의 매핑을 담당한다. 도메인 모델은 기
 
 [소셜 로그인 실패와 취소](api-design.md#소셜-로그인-실패와-취소)는 OAuth2 로그인 실패 핸들러에서 구분하고 01 로그인 화면으로 리다이렉트한다. 명시적인 사용자 취소만 조용히 처리한다. 실패 원인을 진단할 수 있도록 서버 로그에는 제공자와 실패 단계, 원인 코드를 기록한다. 인가 코드, 토큰, 세션 ID, 콜백 URL 원문은 기록하지 않는다.
 
+#### 사진 응답 중 연결 종료 검증
+
+응답 전송이 이미 불가능하면 새 오류 본문을 쓰지 않는다. 아래 1~3과 6은 `AsyncRequestNotUsableException`을 받은 상황이다.
+
+| 번호 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| 1 | 내 옷 사진 전송 중 원인이 Tomcat의 `ClientAbortException` | DEBUG 기록, ERROR 없음 |
+| 2 | 저장 상품 사진 전송 중 예외 체인 안에 `ClientAbortException` 포함 | DEBUG 기록, ERROR 없음 |
+| 3 | PNG 응답 일부를 보낸 뒤 연결 종료 | 기존 응답 유지, JSON 추가 전송과 변환 예외 없음 |
+| 4 | 응답 전 사진 파일 읽기 실패 | ERROR와 500 `INTERNAL_ERROR`, 저장 경로 미노출 |
+| 5 | 응답 전 DB 조회 실패 | ERROR와 500 `INTERNAL_ERROR`, 내부 정보 미노출 |
+| 6 | 클라이언트 종료를 확인할 수 없는 응답 전송 실패 | ERROR 유지, 추가 응답 없음 |
+| 7 | 개발 화면에서 옷장과 저장 상품 목록 진입 | 취소 후 정상 사진 표시, 연결 종료에 따른 ERROR와 변환 예외 없음 |
+| 8 | 배포 빌드에서 정상 조회와 로딩 중 탭 이동 | 정상 사진 표시, 중단된 요청에도 연결 종료에 따른 ERROR와 변환 예외 없음 |
+
 ### PATCH 요청에서 필드 생략과 null 구분
 
 옷과 저장 상품의 [부분 수정](api-design.md#부분-수정은-patch로-확정)에서 생략과 `null`을 구분해야 하는 필드에는 [`JsonNullable<T>`](https://github.com/OpenAPITools/jackson-databind-nullable)를 쓴다. 사용 범위는 `presentation`의 PATCH 요청 DTO와 그 안의 사이즈·실측 DTO로 한정한다. Jackson 3용 `JsonNullableJackson3Module`이 JSON 본문과 멀티파트의 `data`를 읽는 매퍼에 적용되는지 확인한다.
