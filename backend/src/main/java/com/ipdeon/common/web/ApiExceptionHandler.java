@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import tools.jackson.core.JacksonException;
 
@@ -86,6 +88,19 @@ class ApiExceptionHandler {
         problem.setProperty("code", "INVALID_INPUT");
         problem.setProperty("errors", field.isEmpty() ? List.of() : List.of(Map.of("field", field, "message", message)));
         return problem;
+    }
+
+    // 전송할 수 없는 응답에 ProblemDetail을 다시 쓰지 않는다.
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    void responseUnavailable(AsyncRequestNotUsableException exception) {
+        for (Throwable cause = exception.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof ClientAbortException) {
+                log.debug("클라이언트 연결 종료로 응답 전송 중단");
+                return;
+            }
+        }
+        Throwable cause = exception.getCause();
+        log.error("응답 전송 실패 cause={}", (cause == null ? exception : cause).getClass().getName());
     }
 
     @ExceptionHandler(Exception.class)
