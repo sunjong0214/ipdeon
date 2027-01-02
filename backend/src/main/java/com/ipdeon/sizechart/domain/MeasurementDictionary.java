@@ -80,7 +80,12 @@ public final class MeasurementDictionary {
             s = stripVariants(s);
             if (s.matches("[()\\[\\]/_·,:|~-]*")) return "lengthCm";
         }
-        s = s.replaceAll("단위|cm|단면|밴딩최대|히든밴딩|전체밴딩|뒷밴딩|밴딩|밴드|고무줄|[()\\[\\]/_·,:|~-]", "");
+        s = s.replaceAll("단위|cm|[()\\[\\]/_·,:|~-]", "");
+        // 허리 너비(밴딩)와 허리밴딩 자체의 너비를 구분한다.
+        if (s.matches(".*(?:밴딩|밴드|고무줄)(?:너비|넓이|폭).*")) return null;
+        s = s.replaceAll("밴딩최대|히든밴딩|전체밴딩|뒷밴딩|밴딩|밴드|고무줄", "");
+        // 너비(단면)는 너비와 같지만 소매 단면은 소매 길이가 아니다.
+        s = s.replaceAll("(너비|넓이|폭|width)단면", "$1");
         // Remove a translated suffix only if both names identify the same supported field.
         if (s.matches("[가-힣]+[a-z]+")) {
             String korean = key(s.replaceAll("[a-z]+$", ""), category);
@@ -88,19 +93,20 @@ public final class MeasurementDictionary {
             return korean != null && korean.equals(english) ? korean : null;
         }
         if (s.matches("총|총장|총길이|총기장|기장|길이|length|totallength|바지길이|바지총장|총장기장")) return "lengthCm";
-        if (s.matches("밑단|밑단너비|밑단폭|hem|hemwidth")) return "hemWidthCm";
+        if (s.matches("밑단|밑단면|밑단단면|밑단너비|밑단넓이|밑단폭|hem|hemwidth")) return "hemWidthCm";
         if (category == Category.TOP) return switch (s) {
-            case "어깨", "어깨길이", "어깨너비", "어깨넓이", "어깨폭", "shoulder", "shoulderwidth" -> "shoulderWidthCm";
-            case "가슴", "가슴폭", "가슴너비", "가슴넓이", "품", "chest", "chestwidth", "bust" -> "chestWidthCm";
-            case "소매", "소매길이", "소매기장", "팔길이", "sleeve", "sleevelength", "armlength" -> "sleeveLengthCm";
-            case "암홀", "진동", "암홀길이", "armhole" -> "armholeCm";
+            case "어깨", "어깨단면", "어깨길이", "어깨너비", "어깨넓이", "어깨폭", "shoulder", "shoulderwidth" -> "shoulderWidthCm";
+            case "가슴", "가슴단면", "가슴폭", "가슴너비", "가슴넓이", "품", "chest", "chestwidth", "bust" -> "chestWidthCm";
+            case "소매", "소매길이", "소매기장", "팔길이", "팔기장", "sleeve", "sleevelength", "armlength" -> "sleeveLengthCm";
+            case "암홀", "암홀단면", "암홀길이", "진동", "진동단면", "진동길이", "armhole" -> "armholeCm";
             default -> null;
         };
         return switch (s) {
-            case "허리", "허리폭", "허리너비", "waist", "waistwidth" -> "waistWidthCm";
-            case "힙", "엉덩이", "엉덩이너비", "hip", "hips", "hipwidth" -> "hipWidthCm";
-            case "허벅지", "허벅지너비", "허벅지폭", "thigh", "thighwidth" -> "thighWidthCm";
-            case "밑위", "밑위길이", "rise", "crotch" -> "riseCm";
+            case "허리", "허리단면", "허리폭", "허리너비", "허리넓이", "waist", "waistwidth" -> "waistWidthCm";
+            case "힙", "힙단면", "힙너비", "힙넓이", "힙폭", "엉덩이", "엉덩이단면", "엉덩이너비",
+                    "엉덩이넓이", "엉덩이폭", "hip", "hips", "hipwidth" -> "hipWidthCm";
+            case "허벅지", "허벅지단면", "허벅지너비", "허벅지넓이", "허벅지폭", "thigh", "thighwidth" -> "thighWidthCm";
+            case "밑위", "밑위길이", "밑위너비", "밑위넓이", "바지밑위", "rise", "crotch" -> "riseCm";
             default -> null;
         };
     }
